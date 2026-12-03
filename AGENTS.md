@@ -24,9 +24,20 @@ The supported session has Project Dodo as host and the Switch as visitor. Both g
 Project Dodo is a separately installed application. For tasks that require inspecting its source, choose whichever access fits the task, such as the GitHub CLI (`gh`), an existing local checkout, or a temporary clone. Use the tested upstream commit `d614b8d9f9c6a7d6b1ad5a6b074f4a84f285d679` when reproducing behavior.
 [Project Dodo source](https://github.com/Nycolazs/ProjectDodo)
 
+## Entry points
+
+| Command | Purpose |
+| --- | --- |
+| `python -m acnh_bridge` (or `acnh-ldn-bridge`) | Run the bridge. |
+| `python -m acnh_bridge.capture` (or `acnh-ldn-capture`) | Recover the local-play passphrase. |
+| `python -m acnh_bridge.check_esp32` (or `acnh-ldn-check-esp32`) | Check the radio firmware. |
+| `python -m acnh_bridge.check_pc_island` (or `acnh-ldn-check-island`) | Check the airport. |
+
+There are no Python scripts in the repository root. Under `uv`, prefix a command with `uv run`. Without uv, call `.\.venv\Scripts\python.exe -m <module>` from the repository root or use the generated scripts in `.venv\Scripts`.
+
 ## Running the bridge on Windows
 
-Use PowerShell from this repository root. For a fresh checkout, run `.\setup.ps1` to initialize submodules and install dependencies. It prefers `uv` (`uv sync`, driven by `pyproject.toml` and `uv.lock`) and falls back to Python's `venv` and `pip` with `requirements.txt` when `uv` is unavailable. The setup also checks the radio firmware, the Project Dodo process, and the open airport. Setup starts the bridge in the foreground once its checks pass and records the output in `logs/setup-*.log`. Use `-CheckOnly` for installation and readiness checks; it exits non-zero when a check fails. See `SETUP.md` for the launch arguments.
+Use PowerShell from this repository root. For a fresh checkout, run `.\setup.ps1` to initialize submodules and install dependencies. It prefers `uv` (`uv sync`, driven by `pyproject.toml` and `uv.lock`) and falls back to Python's `venv` and `pip` when `uv` is unavailable: `pip install -r requirements.txt` for the pinned runtime set and `pip install --no-deps -e .` so both paths provide the same `acnh-ldn-*` scripts. `uv sync` also installs the `dev` group, which is why `uv run mypy` works straight after setup. The setup checks the radio firmware, the Project Dodo process, and the open airport. It starts the bridge in the foreground once its checks pass and records the output in `logs/setup-*.log`. Use `-CheckOnly` for installation and readiness checks; it exits non-zero when a check fails. See `SETUP.md` for the launch arguments.
 
 Run the same commands through uv when the environment is already synced.
 
