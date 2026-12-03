@@ -661,6 +661,8 @@ def main() -> int:
 
             trace_path = ROOT / "logs" / "c3-acnh.trace"
             trace_path.parent.mkdir(exist_ok=True)
+            # One trace per run: appending sessions together grows logs/ without bound.
+            trace_path.unlink(missing_ok=True)
             tracer = ldntrace.Tracer(trace_path, log=log)
             ldntrace.attach(ap, tracer, log=log)
             host_ip = host_participant.ip_address
