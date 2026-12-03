@@ -2,7 +2,7 @@ param(
     [string] $Python = 'python',
     [ValidatePattern('^COM[0-9]+$')]
     [string] $Port,
-    [string] $GameIp = '127.0.0.1',
+    [string] $GameIp,
     [string] $Keys,
     [string] $SwitchIp,
     [string] $GamePrivateIp,
@@ -36,6 +36,55 @@ function Invoke-LoggedCommand {
     return $LASTEXITCODE
 }
 
+function Resolve-SwitchAlias {
+    param([string] $RequestedAddress)
+
+    if ($RequestedAddress) {
+        if (-not (Get-NetIPAddress -AddressFamily IPv4 -IPAddress $RequestedAddress -AddressState Preferred -ErrorAction SilentlyContinue)) {
+            throw 'The -SwitchIp address must be assigned to this PC.'
+        }
+        return $RequestedAddress
+    }
+
+    $Loopback = Get-NetIPAddress -AddressFamily IPv4 -IPAddress '127.0.0.1'
+    $Address = '169.254.49.2'
+    $Assigned = Get-NetIPAddress -AddressFamily IPv4 -IPAddress $Address -ErrorAction SilentlyContinue
+    if ($Assigned) {
+        if ($Assigned.InterfaceIndex -ne $Loopback.InterfaceIndex) {
+            throw "$Address is assigned to another interface. Use -SwitchIp to select a different local alias."
+        }
+    } else {
+        $Identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $Principal = [Security.Principal.WindowsPrincipal]::new($Identity)
+        if (-not $Principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            throw "The bridge needs a loopback alias. Run setup once as administrator to create $Address automatically."
+        }
+
+        Write-Host "Creating the IPv4 alias $Address on the Windows loopback interface."
+        New-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $Loopback.InterfaceIndex -IPAddress $Address -PrefixLength 32 -SkipAsSource $true | Out-Null
+    }
+
+    $Deadline = (Get-Date).AddSeconds(3)
+    do {
+        $Ready = Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $Loopback.InterfaceIndex -IPAddress $Address -AddressState Preferred -ErrorAction SilentlyContinue
+        if ($Ready) { return $Address }
+        Start-Sleep -Milliseconds 200
+    } while ((Get-Date) -lt $Deadline)
+    throw "The loopback alias $Address is not ready."
+}
+
+function Get-DefaultPiaAddress {
+    param([string] $Fallback)
+
+    # Query Windows routing and source address selection without sending a packet.
+    $Source = Find-NetRoute -RemoteIPAddress '1.1.1.1' -ErrorAction SilentlyContinue |
+        Where-Object IPAddress | Select-Object -First 1 -ExpandProperty IPAddress
+    if ($Source -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.)') {
+        return $Source
+    }
+    return $Fallback
+}
+
 $LogDirectory = Join-Path $ProjectRoot 'logs'
 New-Item -ItemType Directory -Force -Path $LogDirectory | Out-Null
 $LogPath = Join-Path $LogDirectory ('setup-{0}-{1}.log' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), $PID)
@@ -47,6 +96,19 @@ try {
     Write-Host 'Initializing Git submodules and checking the pokeldn patch.'
     if ((Invoke-LoggedCommand git @('-C', $ProjectRoot, 'submodule', 'update', '--init', '--recursive')) -ne 0) {
         throw 'Could not initialize the Git submodules.'
+    }
+    $PinnedSubmodules = @{
+        'pokeldn' = '52e0de4d62795b8608d72de2c8dd91ffe5792e26'
+        'ldn-bridge' = '5b2fc8123126906e03ea517e897b6e1a1048b75f'
+    }
+    foreach ($name in $PinnedSubmodules.Keys) {
+        $submodulePath = Join-Path $ProjectRoot $name
+        $head = (& git -C $submodulePath rev-parse HEAD).Trim()
+        if ($LASTEXITCODE -ne 0) { throw "Could not read the $name submodule revision." }
+        if ($head -ne $PinnedSubmodules[$name]) {
+            throw "$name is at $head; this project expects $($PinnedSubmodules[$name])."
+        }
+        Write-Host "Pinned submodule check passed: $name at $head."
     }
 
     $PreviousErrorPreference = $ErrorActionPreference
@@ -104,8 +166,23 @@ try {
     $AirportReady = $false
     if ($DodoProcess) {
         Write-Host 'Project Dodo process detected (acnh.exe).'
-        $AirportArgs = @('-u', (Join-Path $ProjectRoot 'check_pc_island.py'), '--host', $GameIp, '--mitm-only')
-        $AirportReady = (Invoke-LoggedCommand $BridgePython $AirportArgs) -eq 0
+        $GameTargets = if ($GameIp) {
+            @($GameIp)
+        } else {
+            $Loopback = Get-NetIPAddress -AddressFamily IPv4 -IPAddress '127.0.0.1'
+            if (Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $Loopback.InterfaceIndex -IPAddress '169.254.49.1' -AddressState Preferred -ErrorAction SilentlyContinue) {
+                '169.254.49.1'
+            }
+            '127.0.0.1'
+        }
+        foreach ($TargetIp in $GameTargets) {
+            $AirportArgs = @('-u', (Join-Path $ProjectRoot 'check_pc_island.py'), '--host', $TargetIp, '--mitm-only')
+            if ((Invoke-LoggedCommand $BridgePython $AirportArgs) -eq 0) {
+                $GameIp = $TargetIp
+                $AirportReady = $true
+                break
+            }
+        }
         if ($AirportReady) {
             Write-Host 'The airport is open for local play.'
         } else {
@@ -145,17 +222,21 @@ try {
     }
     $Keys = (Resolve-Path -LiteralPath $Keys.Trim().Trim('"')).Path
 
-    if (-not $SwitchIp) { $SwitchIp = Read-Host 'IPv4 alias assigned to the PC for the Switch node (--switch-ip)' }
-    if (-not $SwitchIp -or -not (Get-NetIPAddress -AddressFamily IPv4 -IPAddress $SwitchIp -ErrorAction SilentlyContinue)) {
-        throw 'The Switch alias must be an IPv4 address assigned to this PC. See SETUP.md.'
+    $SwitchIp = Resolve-SwitchAlias $SwitchIp
+    if (-not $GamePrivateIp) {
+        $GamePrivateIp = if ($ControlIp) { $ControlIp } else { Get-DefaultPiaAddress $GameIp }
     }
-    if (-not $GamePrivateIp) { $GamePrivateIp = Read-Host 'PC IPv4 address Project Dodo advertises in Pia (--game-private-ip)' }
     $ParsedGameIp = $null
     if (-not [System.Net.IPAddress]::TryParse($GamePrivateIp, [ref]$ParsedGameIp) -or
         $ParsedGameIp.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork) {
         throw 'Provide the IPv4 address Project Dodo advertises in Pia with -GamePrivateIp.'
     }
     if (-not $ControlIp) { $ControlIp = $GamePrivateIp }
+    if (-not (Get-NetIPAddress -AddressFamily IPv4 -IPAddress $ControlIp -AddressState Preferred -ErrorAction SilentlyContinue)) {
+        throw 'The -ControlIp address must be assigned to this PC.'
+    }
+    if ($SwitchIp -in $GameIp, $ControlIp) { throw 'The Switch alias must be distinct from the game and control addresses.' }
+    Write-Host "Network: Project Dodo=$GameIp, Switch alias=$SwitchIp, control=$ControlIp, Pia=$GamePrivateIp"
 
     if (-not (Test-Path -LiteralPath (Join-Path $ProjectRoot '.acnh_ldn_passphrase.hex') -PathType Leaf)) {
         Write-Host 'Capturing the local Project Dodo session passphrase.'
