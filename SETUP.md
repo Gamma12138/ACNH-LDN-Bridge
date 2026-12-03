@@ -47,23 +47,26 @@ so no bridge socket is still bound to the alias.
 
 Setup uses a `prod.keys` file in the project root when available, otherwise it
 asks for the path. It also uses the existing local passphrase file or tries
-to capture the current session passphrase. To run without prompts, pass the
-path with `-Keys`.
+to capture the current session passphrase. Add `-RefreshPassphrase` to read the
+passphrase again from the current local-play session; a failed refresh keeps the
+existing file. To run without prompts, pass the path with `-Keys`.
 
 ```powershell
 .\setup.ps1 -Keys "C:\path\to\prod.keys"
 ```
 
-The following example supplies the network values explicitly.
+The following example supplies the network values explicitly, using the PC's
+current LAN address for control and Pia.
 
 ```powershell
+$lan = Find-NetRoute -RemoteIPAddress 1.1.1.1 |
+    Where-Object IPAddress | Select-Object -First 1 -ExpandProperty IPAddress
 .\setup.ps1 -Port COM7 -Keys "C:\path\to\prod.keys" `
     -GameIp 169.254.49.1 -SwitchIp 169.254.49.2 `
-    -GamePrivateIp 203.0.113.20 -ControlIp 203.0.113.20
+    -GamePrivateIp $lan -ControlIp $lan
 ```
 
-`203.0.113.20` is documentation-only. Replace it with an IPv4 address assigned
-to the PC when passing these advanced overrides. Most users should let setup
+`-ControlIp` must be an address assigned to this PC. Most users should let setup
 select the current address automatically.
 
 Use a separate Project Dodo installation running Animal Crossing: New Horizons

@@ -17,6 +17,9 @@ This is a nearby Local Play bridge. The Switch must remain within Wi-Fi range
 of the ESP32-C3. Internet sessions, Nintendo Switch Online, and remote play are
 outside this project's scope.
 
+The direction is one-way: the Switch is the visitor, and Project Dodo hosts the
+island. Project Dodo cannot currently join an island hosted on a retail Switch.
+
 ```text
 [retail Switch]
       |
@@ -60,11 +63,11 @@ or local-play credentials.
 
 | Island hosted in Project Dodo | Switch finds Blank Isle at the airport |
 | --- | --- |
-| ![The host character on the island in Project Dodo](docs/screenshots/project-dodo-island.png) | ![Switch airport dialog listing Blank Isle as a destination](docs/screenshots/switch-island-discovery.jpg) |
+| ![The host character on the island in Project Dodo](docs/screenshots/project-dodo-island.webp) | ![Switch airport dialog listing Blank Isle as a destination](docs/screenshots/switch-island-discovery.webp) |
 
 | Project Dodo shows the visitor's incoming flight | Both players together on the PC-hosted island |
 | --- | --- |
-| ![Incoming visitor flight shown in Project Dodo](docs/screenshots/project-dodo-arrival.png) | ![The Switch visitor and PC host together after landing](docs/screenshots/project-dodo-together.png) |
+| ![Incoming visitor flight shown in Project Dodo](docs/screenshots/project-dodo-arrival.webp) | ![The Switch visitor and PC host together after landing](docs/screenshots/project-dodo-together.webp) |
 
 ## Upstream dependencies
 

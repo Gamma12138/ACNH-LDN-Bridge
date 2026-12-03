@@ -12,6 +12,8 @@ Project Dodo 托管的《集合啦！动物森友会》岛屿
 
 这个桥接只连接附近的本地联机，Switch 必须处在 ESP32-C3 的 Wi-Fi 覆盖范围内
 
+方向是单向的：Switch 作为访客，Project Dodo 开岛。Project Dodo 目前无法作为访客进入正版 Switch 的岛
+
 ```text
 [正版 Switch]
       |
@@ -43,11 +45,11 @@ LDN 无线基础固件的 ESP32-C3 上建立无线 LDN 网络并广播岛屿信�
 
 | Project Dodo 中的 PC 岛 | Switch 在机场搜到 Blank Isle 岛 |
 | --- | --- |
-| ![Project Dodo 中站在岛上的房主角色](docs/screenshots/project-dodo-island.png) | ![Switch 机场对话显示可前往 Blank Isle 岛](docs/screenshots/switch-island-discovery.jpg) |
+| ![Project Dodo 中站在岛上的房主角色](docs/screenshots/project-dodo-island.webp) | ![Switch 机场对话显示可前往 Blank Isle 岛](docs/screenshots/switch-island-discovery.webp) |
 
 | Project Dodo 显示访客航班抵达 | 两位玩家在 PC 岛上同框 |
 | --- | --- |
-| ![Project Dodo 中显示访客航班正在抵达](docs/screenshots/project-dodo-arrival.png) | ![登岛后 Switch 访客和 PC 房主同框](docs/screenshots/project-dodo-together.png) |
+| ![Project Dodo 中显示访客航班正在抵达](docs/screenshots/project-dodo-arrival.webp) | ![登岛后 Switch 访客和 PC 房主同框](docs/screenshots/project-dodo-together.webp) |
 
 ## 上游依赖
 

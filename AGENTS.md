@@ -31,7 +31,7 @@ Run the checks individually when the Python environment is already set up.
 .\.venv\Scripts\python.exe .\check_pc_island.py --mitm-only
 ```
 
-The island check defaults to `127.0.0.1`. Pass `--host` if the game is reachable at another local IPv4 address. Confirm that the passphrase belongs to the current Project Dodo session. The capture script reads Project Dodo's `nx_play.log` first and uses its Windows memory scan only as a fallback.
+The island check defaults to `127.0.0.1`. Pass `--host` if the game is reachable at another local IPv4 address. Confirm that the passphrase belongs to the current Project Dodo session. The capture script reads Project Dodo's `nx_play.log` first and uses its Windows memory scan only as a fallback. Setup reuses an existing `.acnh_ldn_passphrase.hex`; pass `-RefreshPassphrase` to capture it again after the local-play session changed.
 
 Launch `c3_bridge.py` with the detected serial port and the user's local `prod.keys` path. Use [SETUP.md](SETUP.md) to construct the command from the current machine's values.
 
@@ -48,7 +48,7 @@ The bridge verifies the pinned `pokeldn` and `ldn-bridge` submodule HEADs at sta
 1. **Island discovery.** `check_pc_island.py --mitm-only` should report an Animal Crossing session. If it times out, confirm the PC airport is hosting Local Play and check the target address.
 2. **Radio and relay startup.** Look for `C3 AP is up` and verify the bridge stays running with its Pia UDP socket bound. A busy COM port may belong to an existing bridge or a serial monitor.
 3. **Switch joins.** Search from the Switch airport via Local Play. A station connection followed by both `Switch UDP` and `PC UDP` confirms traffic in both directions. Ask the user to confirm their character actually lands on the PC island.
-4. **Join stalls after the island is found.** First compare the game versions and the current aliases with the addresses being advertised. A mismatch between the Pia Station or Mesh records and the LDN node addresses can stall the join after wireless association.
+4. **Join stalls after the island is found.** First compare the game versions and the current aliases with the addresses being advertised. A mismatch between the Pia Station or Mesh records and the LDN node addresses can stall the join after wireless association. The bridge logs `Pia address still present after rewriting` when a translated address survives in a message layout it does not know, and warns once when a zlib-compressed Pia message carries an address it cannot translate; both indicate a protocol change rather than a network problem.
 
 For changes that can be checked without the console, run the tests, syntax checks, and argument checks before calling them verified.
 
