@@ -1,21 +1,24 @@
 $ErrorActionPreference = 'Stop'
 $ProjectRoot = $PSScriptRoot
 $Logs = Join-Path $ProjectRoot 'logs'
-# The supported launch is `python -m acnh_bridge`; the console script is the other one.
-$ModuleCommand = '^(?:"[^"]+"|\S+)\s+(?:-u\s+)?-m\s+acnh_bridge(?:\s|$)'
+# The supported launches are `python -m acnh_bridge` and `acnh-ldn-bridge.exe`.
+$BridgePattern = '(?:-m\s+acnh_bridge(?:\s|$)|acnh-ldn-bridge\.exe)'
+# Only processes that name this checkout count, so a second clone is left alone.
+$RootPattern = [regex]::Escape($ProjectRoot + [IO.Path]::DirectorySeparatorChar)
 $ProcessFilter = "Name = 'python.exe' OR Name = 'pythonw.exe' OR Name = 'acnh-ldn-bridge.exe'"
 
 function Get-BridgeProcesses {
     $Candidates = @(Get-CimInstance Win32_Process -Filter $ProcessFilter)
     $Direct = @($Candidates | Where-Object {
-        $_.Name -eq 'acnh-ldn-bridge.exe' -or $_.CommandLine -match $ModuleCommand
+        $_.CommandLine -match $BridgePattern -and $_.CommandLine -match $RootPattern
     })
     $DirectIds = @($Direct.ProcessId)
     $Direct
-    # The Windows virtual environment launcher may run the module in a child Python.
+    # Both launchers hand the same arguments to a child interpreter: the venv shim
+    # re-runs the base interpreter, and the console script re-runs python.
     $Candidates | Where-Object {
         $_.ProcessId -notin $DirectIds -and $_.ParentProcessId -in $DirectIds -and
-        $_.CommandLine -match $ModuleCommand
+        $_.CommandLine -match $BridgePattern
     }
 }
 
