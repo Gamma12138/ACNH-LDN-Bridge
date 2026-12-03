@@ -24,7 +24,7 @@ __pycache__/
 /.env
 /.env.*
 *.keys
-/.acnh_ldn_passphrase.hex
+/.acnh_ldn_passphrase.hex*
 /logs/
 *.log
 *.trace

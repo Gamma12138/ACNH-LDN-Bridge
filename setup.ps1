@@ -7,7 +7,8 @@ param(
     [string] $SwitchIp,
     [string] $GamePrivateIp,
     [string] $ControlIp,
-    [switch] $CheckOnly
+    [switch] $CheckOnly,
+    [switch] $RefreshPassphrase
 )
 
 $ErrorActionPreference = 'Stop'
@@ -61,7 +62,7 @@ function Resolve-SwitchAlias {
         }
 
         Write-Host "Creating the IPv4 alias $Address on the Windows loopback interface."
-        New-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $Loopback.InterfaceIndex -IPAddress $Address -PrefixLength 32 -SkipAsSource $true | Out-Null
+        New-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $Loopback.InterfaceIndex -IPAddress $Address -PrefixLength 24 -SkipAsSource $true | Out-Null
     }
 
     $Deadline = (Get-Date).AddSeconds(3)
@@ -243,11 +244,22 @@ try {
     if ($SwitchIp -in $GameIp, $ControlIp) { throw 'The Switch alias must be distinct from the game and control addresses.' }
     Write-Host "Network: Project Dodo=$GameIp, Switch alias=$SwitchIp, control=$ControlIp, Pia=$GamePrivateIp"
 
-    if (-not (Test-Path -LiteralPath (Join-Path $ProjectRoot '.acnh_ldn_passphrase.hex') -PathType Leaf)) {
+    $PassphrasePath = Join-Path $ProjectRoot '.acnh_ldn_passphrase.hex'
+    $HasPassphrase = Test-Path -LiteralPath $PassphrasePath -PathType Leaf
+    if (-not $HasPassphrase -or $RefreshPassphrase) {
         Write-Host 'Capturing the local Project Dodo session passphrase.'
         $CaptureArgs = @('-u', (Join-Path $ProjectRoot 'capture_projectdodo_secret.py'))
+        # Capture into a side file first so a failed refresh cannot destroy a working passphrase.
+        $CaptureTarget = if ($RefreshPassphrase) { "$PassphrasePath.new" } else { $PassphrasePath }
+        if ($RefreshPassphrase) { $CaptureArgs += @('--output', $CaptureTarget) }
         if ((Invoke-LoggedCommand $BridgePython $CaptureArgs) -ne 0) {
-            throw 'Could not capture the session passphrase. See the capture output above.'
+            if (-not $HasPassphrase) {
+                throw 'Could not capture the session passphrase. See the capture output above.'
+            }
+            Write-Warning 'Could not refresh the passphrase; the existing file is unchanged.'
+        } elseif ($RefreshPassphrase) {
+            Move-Item -LiteralPath $CaptureTarget -Destination $PassphrasePath -Force
+            Write-Host 'Refreshed the local-play passphrase.'
         }
     }
 
