@@ -158,6 +158,10 @@ try {
             }
             $InstallResult = Invoke-LoggedCommand $BridgePython @('-m', 'pip', 'install', '-r', 'requirements.txt')
             if ($InstallResult -ne 0) { throw 'Could not install the Python dependencies.' }
+            # Install this checkout so `python -m acnh_bridge` and the console scripts work
+            # from any directory, exactly as they do under uv.
+            $InstallResult = Invoke-LoggedCommand $BridgePython @('-m', 'pip', 'install', '--no-deps', '-e', '.')
+            if ($InstallResult -ne 0) { throw 'Could not install the bridge package.' }
         }
     } finally {
         Pop-Location

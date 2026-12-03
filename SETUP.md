@@ -23,7 +23,12 @@ Without uv:
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install --no-deps -e .
 ```
+
+`--no-deps` keeps pip from resolving `ldn` from PyPI; the vendored copy comes from
+`requirements.txt`. The last command installs this checkout so `python -m acnh_bridge`
+and the `acnh-ldn-*` console scripts work from any directory, as they do under uv.
 
 Setup checks the ESP32-C3 radio and its pokeldn firmware, then searches for
 the open Project Dodo island. When both checks pass, setup starts the bridge
