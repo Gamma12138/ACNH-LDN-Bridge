@@ -9,6 +9,7 @@ the passphrase to a private local file without printing it.
 
 from __future__ import annotations
 
+import argparse
 import ctypes
 import os
 import re
@@ -331,3 +332,20 @@ def run_capture(output: Path = DEFAULT_OUTPUT, log_path: Path | None = None) -> 
         f"{output.name}; value not shown."
     )
     return 0
+
+
+def capture_main(argv: list[str] | None = None) -> int:
+    """Command line for ``python -m acnh_bridge.capture``."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--log",
+        type=Path,
+        help="Project Dodo nx_play.log; otherwise discover common locations",
+    )
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    args = parser.parse_args(argv)
+    return run_capture(args.output, args.log)
+
+
+if __name__ == "__main__":
+    raise SystemExit(capture_main())

@@ -12,7 +12,7 @@ def read_passphrase(path: Path) -> bytes:
         value = bytes.fromhex(path.read_text(encoding="ascii").strip())
     except FileNotFoundError:
         raise SystemExit(
-            f"Missing {path.name}; run capture_projectdodo_secret.py while Project Dodo "
+            f"Missing {path.name}; run python -m acnh_bridge.capture while Project Dodo "
             "has local play open."
         ) from None
     if not value or len(value) > MAX_PASSPHRASE_SIZE:

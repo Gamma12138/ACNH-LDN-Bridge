@@ -37,7 +37,7 @@ class BridgeOptions:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(prog="acnh-ldn-bridge")
     parser.add_argument("--port", required=True, help="ESP32 serial port")
     parser.add_argument("--keys", required=True, help="prod.keys path")
     parser.add_argument(

@@ -23,6 +23,9 @@ dependencies = [
 
 [project.scripts]
 acnh-ldn-bridge = "acnh_bridge.cli:main"
+acnh-ldn-capture = "acnh_bridge.capture:capture_main"
+acnh-ldn-check-esp32 = "acnh_bridge.check_esp32:main"
+acnh-ldn-check-island = "acnh_bridge.check_pc_island:main"
 
 [dependency-groups]
 dev = ["mypy>=1.13"]
@@ -43,10 +46,4 @@ py-modules = []
 python_version = "3.11"
 strict = true
 ignore_missing_imports = true
-files = [
-    "acnh_bridge",
-    "c3_bridge.py",
-    "capture_projectdodo_secret.py",
-    "check_esp32.py",
-    "check_pc_island.py",
-]
+files = ["acnh_bridge", "tests"]

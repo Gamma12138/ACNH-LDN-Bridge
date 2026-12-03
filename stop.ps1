@@ -1,26 +1,21 @@
 $ErrorActionPreference = 'Stop'
 $ProjectRoot = $PSScriptRoot
-$BridgePath = Join-Path $ProjectRoot 'c3_bridge.py'
-$BridgePython = Join-Path $ProjectRoot '.venv/Scripts/python.exe'
 $Logs = Join-Path $ProjectRoot 'logs'
-$PythonCommand = '^(?:"[^"]+"|\S+)\s+(?:-u\s+)?'
-$QuotedBridgePath = [regex]::Escape($BridgePath)
-$AbsoluteCommand = $PythonCommand + '(?:"' + $QuotedBridgePath + '"|' + $QuotedBridgePath + ')(?:\s|$)'
-$RelativeCommand = $PythonCommand + '(?:"(?:\.[\\/])?c3_bridge\.py"|(?:\.[\\/])?c3_bridge\.py)(?:\s|$)'
-$PythonFilter = "Name = 'python.exe' OR Name = 'pythonw.exe'"
+# The supported launch is `python -m acnh_bridge`; the console script is the other one.
+$ModuleCommand = '^(?:"[^"]+"|\S+)\s+(?:-u\s+)?-m\s+acnh_bridge(?:\s|$)'
+$ProcessFilter = "Name = 'python.exe' OR Name = 'pythonw.exe' OR Name = 'acnh-ldn-bridge.exe'"
 
 function Get-BridgeProcesses {
-    $PythonProcesses = @(Get-CimInstance Win32_Process -Filter $PythonFilter)
-    $Direct = @($PythonProcesses | Where-Object {
-        $_.CommandLine -match $AbsoluteCommand -or
-        ($_.ExecutablePath -eq $BridgePython -and $_.CommandLine -match $RelativeCommand)
+    $Candidates = @(Get-CimInstance Win32_Process -Filter $ProcessFilter)
+    $Direct = @($Candidates | Where-Object {
+        $_.Name -eq 'acnh-ldn-bridge.exe' -or $_.CommandLine -match $ModuleCommand
     })
     $DirectIds = @($Direct.ProcessId)
     $Direct
-    # The Windows virtual environment launcher may run the script in a child Python.
-    $PythonProcesses | Where-Object {
+    # The Windows virtual environment launcher may run the module in a child Python.
+    $Candidates | Where-Object {
         $_.ProcessId -notin $DirectIds -and $_.ParentProcessId -in $DirectIds -and
-        $_.CommandLine -match $RelativeCommand
+        $_.CommandLine -match $ModuleCommand
     }
 }
 

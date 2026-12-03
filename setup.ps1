@@ -20,6 +20,10 @@ $VenvPath = Join-Path $ProjectRoot '.venv'
 $BridgePython = Join-Path $VenvPath 'Scripts/python.exe'
 $Uv = Get-Command uv -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 
+# `python -m acnh_bridge` resolves from this directory, and the fallback needs the
+# requirements file relative to it.
+Set-Location -LiteralPath $ProjectRoot
+
 function Invoke-LoggedCommand {
     param(
         [string] $Executable,
@@ -161,7 +165,7 @@ try {
     Write-Host "Bridge environment ready at $BridgePython"
 
     Write-Host "`nESP32-C3 and pokeldn firmware"
-    $RadioCheckArgs = @('-u', (Join-Path $ProjectRoot 'check_esp32.py'))
+    $RadioCheckArgs = @('-u', '-m', 'acnh_bridge.check_esp32')
     if ($Port) { $RadioCheckArgs += @('--port', $Port) }
     $RadioOutput = [System.Collections.Generic.List[string]]::new()
     $RadioReady = (Invoke-LoggedCommand $BridgePython $RadioCheckArgs $RadioOutput) -eq 0
@@ -181,7 +185,7 @@ try {
             '127.0.0.1'
         }
         foreach ($TargetIp in $GameTargets) {
-            $AirportArgs = @('-u', (Join-Path $ProjectRoot 'check_pc_island.py'), '--host', $TargetIp, '--mitm-only')
+            $AirportArgs = @('-u', '-m', 'acnh_bridge.check_pc_island', '--host', $TargetIp, '--mitm-only')
             if ((Invoke-LoggedCommand $BridgePython $AirportArgs) -eq 0) {
                 $GameIp = $TargetIp
                 $AirportReady = $true
@@ -252,7 +256,7 @@ try {
     $HasPassphrase = Test-Path -LiteralPath $PassphrasePath -PathType Leaf
     if (-not $HasPassphrase -or $RefreshPassphrase) {
         Write-Host 'Capturing the local Project Dodo session passphrase.'
-        $CaptureArgs = @('-u', (Join-Path $ProjectRoot 'capture_projectdodo_secret.py'))
+        $CaptureArgs = @('-u', '-m', 'acnh_bridge.capture')
         # Capture into a side file first so a failed refresh cannot destroy a working passphrase.
         $CaptureTarget = if ($RefreshPassphrase) { "$PassphrasePath.new" } else { $PassphrasePath }
         if ($RefreshPassphrase) { $CaptureArgs += @('--output', $CaptureTarget) }
@@ -269,7 +273,7 @@ try {
 
     Write-Host "`nStarting the bridge on $Port. Press Ctrl+C to stop."
     $BridgeArgs = @(
-        '-u', (Join-Path $ProjectRoot 'c3_bridge.py'), '--port', $Port, '--keys', $Keys,
+        '-u', '-m', 'acnh_bridge', '--port', $Port, '--keys', $Keys,
         '--game-ip', $GameIp, '--control-ip', $ControlIp, '--game-private-ip', $GamePrivateIp,
         '--switch-ip', $SwitchIp
     )
