@@ -197,7 +197,12 @@ try {
     } else {
         Write-Warning 'Check the radio and airport messages above before starting the bridge.'
     }
-    if ($CheckOnly) { return }
+    if ($CheckOnly) {
+        # `exit` still runs the finally block; a bare `return` would skip the exit at the end
+        # and always report success.
+        if ($RadioReady -and $AirportReady) { exit 0 }
+        exit 1
+    }
     if (-not ($RadioReady -and $AirportReady)) { throw 'The bridge could not start because a readiness check failed.' }
 
     if (-not $Port) {
