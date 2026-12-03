@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import struct
 import sys
 import unittest
 import zlib
@@ -24,7 +23,7 @@ from support import (  # noqa: E402
     plaintext_for_packet,
 )
 
-from acnh_bridge import constants, pia  # noqa: E402
+from acnh_bridge import constants  # noqa: E402
 from pokeldn.ldn import (  # noqa: E402
     local_protocol,
     mesh_protocol,
