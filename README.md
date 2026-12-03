@@ -1,5 +1,7 @@
 # ACNH LDN Bridge
 
+[简体中文](README.zh-CN.md)
+
 ## Project purpose
 
 ACNH LDN Bridge lets an unmodified retail console join the local-play island
