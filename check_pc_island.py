@@ -1,5 +1,7 @@
 """Check whether a local Project Dodo host answers a local-play search."""
 
+from __future__ import annotations
+
 import argparse
 import socket
 import sys
@@ -10,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "pokeldn"))
 from pokeldn.ldn import ldn_mitm
 
 
-def scan_legacy(source, host):
+def scan_legacy(source: IPv4Address, host: IPv4Address) -> bytes | None:
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
         client.bind((str(source), 0))
         client.settimeout(2)
@@ -25,7 +27,7 @@ def scan_legacy(source, host):
     return None
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", type=IPv4Address, default="127.0.0.1")
     parser.add_argument("--source", type=IPv4Address, default="0.0.0.0")

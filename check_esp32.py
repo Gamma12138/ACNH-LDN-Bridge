@@ -1,5 +1,7 @@
 """Check a USB serial port for an ESP32-C3 running the pokeldn LDN radio firmware."""
 
+from __future__ import annotations
+
 import argparse
 import sys
 from pathlib import Path
@@ -11,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "pokeldn"))
 from pokeldn.ldn import esp32
 
 
-def check_port(port):
+def check_port(port: str) -> bool:
     print(f"{port}: USB serial port detected. Checking the radio firmware...", flush=True)
     try:
         radio = esp32.Radio.open_serial(port, fast_baud=0, check_protocol=False)
@@ -42,7 +44,7 @@ def check_port(port):
     return True
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=str.upper, help="Limit the check to this serial port")
     args = parser.parse_args()
