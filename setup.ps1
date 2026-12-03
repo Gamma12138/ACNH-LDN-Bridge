@@ -21,7 +21,8 @@ $BridgePython = Join-Path $VenvPath 'Scripts/python.exe'
 $Uv = Get-Command uv -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 
 # `python -m acnh_bridge` resolves from this directory, and the fallback needs the
-# requirements file relative to it.
+# requirements file relative to it. Remember where the user was for relative paths.
+$InvokeLocation = (Get-Location).Path
 Set-Location -LiteralPath $ProjectRoot
 
 function Invoke-LoggedCommand {
@@ -235,10 +236,16 @@ try {
             Read-Host 'Path to your local prod.keys file'
         }
     }
-    if (-not $Keys -or -not (Test-Path -LiteralPath $Keys.Trim().Trim('"') -PathType Leaf)) {
+    # The script changes into the project root, so resolve a relative -Keys against
+    # the directory the user ran it from.
+    $KeysPath = $Keys.Trim().Trim('"')
+    if ($KeysPath -and -not [System.IO.Path]::IsPathRooted($KeysPath)) {
+        $KeysPath = Join-Path $InvokeLocation $KeysPath
+    }
+    if (-not $KeysPath -or -not (Test-Path -LiteralPath $KeysPath -PathType Leaf)) {
         throw 'Provide an existing prod.keys file with -Keys or at the prompt.'
     }
-    $Keys = (Resolve-Path -LiteralPath $Keys.Trim().Trim('"')).Path
+    $Keys = (Resolve-Path -LiteralPath $KeysPath).Path
 
     $SwitchIp = Resolve-SwitchAlias $SwitchIp
     if (-not $GamePrivateIp) {
