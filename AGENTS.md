@@ -46,6 +46,14 @@ uv run python -m acnh_bridge.check_esp32
 uv run python -m acnh_bridge.check_pc_island --mitm-only
 ```
 
+`uv` is optional, but when it is missing and the task benefits from it, an agent may install it without a separate round trip:
+
+```powershell
+winget install --id=astral-sh.uv -e
+```
+
+The winget source carries `astral-sh.uv` (published by Astral Software); without winget, `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"` is the upstream installer. Neither is required: `setup.ps1` installs and runs the bridge with `venv` and `pip` alone.
+
 Use the user's existing Project Dodo installation. For a live test, have Project Dodo load the intended save and open the airport to visitors via **Local Play**. Connect an ESP32-C3 over USB with pokeldn's LDN radio firmware already installed. If the bridge is already running, use its process status and recent logs to check the radio before trying to open the same serial port.
 
 The island check defaults to `127.0.0.1`. Pass `--host` if the game is reachable at another local IPv4 address. Confirm that the passphrase belongs to the current Project Dodo session. `python -m acnh_bridge.capture` reads Project Dodo's `nx_play.log` first and uses its Windows memory scan only as a fallback. Setup reuses an existing `.acnh_ldn_passphrase.hex`; pass `-RefreshPassphrase` to capture it again after the local-play session changed.

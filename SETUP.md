@@ -8,6 +8,12 @@ set, so setup runs `uv sync`. Without `uv` it falls back to Python's built-in
 `venv` and `pip` with `requirements.txt`. Both modes reuse an existing `.venv`.
 `-Python` selects the interpreter for the `venv` fallback.
 
+Install `uv` first when you want that path:
+
+```powershell
+winget install --id=astral-sh.uv -e
+```
+
 ```powershell
 .\setup.ps1
 ```
