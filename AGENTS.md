@@ -10,9 +10,16 @@ The supported session has Project Dodo as host and the Switch as visitor. Both g
 
 - [README.md](README.md) and [README.zh-CN.md](README.zh-CN.md) describe the purpose, dependencies, hardware, and verified setup.
 - [SETUP.md](SETUP.md) documents Windows setup and the launch arguments. [setup.cmd](setup.cmd) is the interactive wrapper for [setup.ps1](setup.ps1). Use [stop.ps1](stop.ps1) or [stop.cmd](stop.cmd) to stop the bridge started from this checkout. [network.cmd](network.cmd) checks, adds, or removes the loopback alias. Check `logs/stop-*.log` and `logs/network-*.log` for results.
-- [c3_bridge.py](c3_bridge.py) is the bridge entry point. It discovers an open Project Dodo session through `ldn_mitm`, advertises it over ESP32-C3 with pokeldn's LDN radio firmware, and relays Pia game traffic.
-- [check_esp32.py](check_esp32.py) confirms the board target and radio firmware through a serial handshake. [check_pc_island.py](check_pc_island.py) checks that an Animal Crossing session answers a local-play search. [capture_projectdodo_secret.py](capture_projectdodo_secret.py) retrieves the local session passphrase for the bridge.
-- [tests/test_c3_bridge.py](tests/test_c3_bridge.py) covers structured Pia address rewriting, encrypted tag regeneration, footer preservation, passphrase log parsing, and profile defaults.
+- [acnh_bridge](acnh_bridge) is the implementation, split by concern:
+  - [cli.py](acnh_bridge/cli.py) and [config.py](acnh_bridge/config.py): the command line and the resolved `BridgeOptions`.
+  - [bridge.py](acnh_bridge/bridge.py): radio session, LDN access point, and the relay tasks.
+  - [pia.py](acnh_bridge/pia.py): Pia framing, address translation, and the layout diagnostics.
+  - [capture.py](acnh_bridge/capture.py): `SecurityConfig` recovery from `nx_play.log` or the process heap.
+  - [networking.py](acnh_bridge/networking.py), [credentials.py](acnh_bridge/credentials.py), [constants.py](acnh_bridge/constants.py), [console.py](acnh_bridge/console.py), [paths.py](acnh_bridge/paths.py): the remaining pieces.
+- [c3_bridge.py](c3_bridge.py) and [capture_projectdodo_secret.py](capture_projectdodo_secret.py) are thin entry points that keep the documented command lines working.
+- [check_esp32.py](check_esp32.py) confirms the board target and radio firmware through a serial handshake. [check_pc_island.py](check_pc_island.py) checks that an Animal Crossing session answers a local-play search.
+- [tests](tests) covers structured Pia address rewriting, encrypted tag regeneration, footer preservation, the layout diagnostics, passphrase log parsing, and profile defaults; run them with `uv run python -m unittest discover -s tests -v`.
+- [pyproject.toml](pyproject.toml) declares the runtime dependencies and the mypy configuration; [uv.lock](uv.lock) pins the resolved set, and [requirements.txt](requirements.txt) is the fallback manifest for installs without uv.
 - [pokeldn](pokeldn) and [ldn-bridge](ldn-bridge) are pinned Git submodules. Setup applies [the pokeldn patch](patches/pokeldn-acnh.patch) to the pinned source. Keep project-specific changes to pokeldn reproducible through that patch.
 
 Project Dodo is a separately installed application. For tasks that require inspecting its source, choose whichever access fits the task, such as the GitHub CLI (`gh`), an existing local checkout, or a temporary clone. Use the tested upstream commit `d614b8d9f9c6a7d6b1ad5a6b074f4a84f285d679` when reproducing behavior.
@@ -20,7 +27,14 @@ Project Dodo is a separately installed application. For tasks that require inspe
 
 ## Running the bridge on Windows
 
-Use PowerShell from this repository root. For a fresh checkout, run `.\setup.ps1` to initialize submodules and install dependencies. It prefers `uv` and falls back to Python's `venv` and `pip` when `uv` is unavailable. The setup also checks the radio firmware, the Project Dodo process, and the open airport. Setup starts the bridge in the foreground once its checks pass and records the output in `logs/setup-*.log`. Use `-CheckOnly` for installation and readiness checks. See `SETUP.md` for the launch arguments.
+Use PowerShell from this repository root. For a fresh checkout, run `.\setup.ps1` to initialize submodules and install dependencies. It prefers `uv` (`uv sync`, driven by `pyproject.toml` and `uv.lock`) and falls back to Python's `venv` and `pip` with `requirements.txt` when `uv` is unavailable. The setup also checks the radio firmware, the Project Dodo process, and the open airport. Setup starts the bridge in the foreground once its checks pass and records the output in `logs/setup-*.log`. Use `-CheckOnly` for installation and readiness checks; it exits non-zero when a check fails. See `SETUP.md` for the launch arguments.
+
+Run the same commands through uv when the environment is already synced.
+
+```powershell
+uv run python .\check_esp32.py
+uv run python .\check_pc_island.py --mitm-only
+```
 
 Use the user's existing Project Dodo installation. For a live test, have Project Dodo load the intended save and open the airport to visitors via **Local Play**. Connect an ESP32-C3 over USB with pokeldn's LDN radio firmware already installed. If the bridge is already running, use its process status and recent logs to check the radio before trying to open the same serial port.
 
@@ -53,9 +67,10 @@ The bridge verifies the pinned `pokeldn` and `ldn-bridge` submodule HEADs at sta
 For changes that can be checked without the console, run the tests, syntax checks, and argument checks before calling them verified.
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m py_compile c3_bridge.py check_esp32.py check_pc_island.py capture_projectdodo_secret.py
-.\.venv\Scripts\python.exe .\c3_bridge.py --help
+uv run python -m unittest discover -s tests -v
+uv run mypy
+uv run python -m py_compile c3_bridge.py check_esp32.py check_pc_island.py capture_projectdodo_secret.py
+uv run python .\c3_bridge.py --help
 git diff --check
 ```
 

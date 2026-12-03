@@ -2,12 +2,27 @@
 
 Double-click `setup.cmd` or run `setup.ps1` from PowerShell. The setup checks out the
 pinned upstream repositories, applies the pokeldn patch, and creates the
-bridge's Python environment in `.venv`. The script uses `uv` to create the
-environment and install dependencies when `uv` is on PATH. Otherwise it uses
-Python's built-in `venv` and `pip`. Both modes reuse an existing `.venv`.
+bridge's Python environment in `.venv`. The script uses `uv` when it is on
+PATH: `pyproject.toml` declares the dependencies and `uv.lock` pins the resolved
+set, so setup runs `uv sync`. Without `uv` it falls back to Python's built-in
+`venv` and `pip` with `requirements.txt`. Both modes reuse an existing `.venv`.
+`-Python` selects the interpreter for the `venv` fallback.
 
 ```powershell
 .\setup.ps1
+```
+
+Sync the environment by hand when you only need the dependencies.
+
+```powershell
+uv sync
+```
+
+Without uv:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
 Setup checks the ESP32-C3 radio and its pokeldn firmware, then searches for
@@ -79,7 +94,7 @@ the ESP32-C3 connected over USB and running pokeldn's LDN wireless base firmware
 capture the LDN passphrase from the local game session.
 
 ```powershell
-.\.venv\Scripts\python.exe .\capture_projectdodo_secret.py --log "C:\path\to\nx_play.log"
+uv run python .\capture_projectdodo_secret.py --log "C:\path\to\nx_play.log"
 ```
 
 Without `--log`, the capture tool checks `NX_LOG`, the current directory,
@@ -92,7 +107,7 @@ loopback profile. The profile uses `169.254.49.2` for the Switch node and detect
 the PC's current LAN IPv4 address for Project Dodo control and Pia traffic.
 
 ```powershell
-.\.venv\Scripts\python.exe .\c3_bridge.py --port "COM7" --keys "C:\path\to\prod.keys" `
+uv run python .\c3_bridge.py --port "COM7" --keys "C:\path\to\prod.keys" `
     --profile loopback
 ```
 
