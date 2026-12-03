@@ -73,8 +73,9 @@ class RadioLog:
 class Bridge:
     """One bridge run: one radio, one Project Dodo session, any number of stations."""
 
-    def __init__(self, options: BridgeOptions) -> None:
+    def __init__(self, options: BridgeOptions, passphrase: bytes) -> None:
         self.options = options
+        self.passphrase = passphrase
         self.stop_request = REPO_ROOT / "logs" / f".bridge-stop-{os.getpid()}.request"
         self.rewriter: PiaAddressRewriter | None = None
         self.ap: Any = None
@@ -130,8 +131,7 @@ class Bridge:
             f"{host.local_communication_version}"
         )
 
-        passphrase = read_passphrase(options.passphrase_file)
-        param = self._network_param(info, keys, passphrase)
+        param = self._network_param(info, keys, self.passphrase)
         log(
             f"Starting C3 LDN access point on channel {param.channel}, "
             f"session {param.ssid.decode(errors='replace')}"
@@ -469,6 +469,9 @@ def run_bridge(options: BridgeOptions) -> int:
     verify_pinned_upstreams()
     verify_local_ipv4("--switch-ip", options.switch_ip)
     verify_local_ipv4("--control-ip", options.control_ip)
+    # Read the secret before the radio or Project Dodo is touched, so a missing
+    # passphrase fails without opening the serial port.
+    passphrase = read_passphrase(options.passphrase_file)
     os.environ["POKELDN_RADIO"] = f"esp32:{options.port}"
 
     import trio
@@ -479,7 +482,7 @@ def run_bridge(options: BridgeOptions) -> int:
         raise SystemExit("POKELDN_RADIO must select an ESP32 board")
     radio.subscribe(RadioLog(esp32))
 
-    bridge = Bridge(options)
+    bridge = Bridge(options, passphrase)
     bridge.stop_request.unlink(missing_ok=True)
     try:
         trio.run(bridge.run)
