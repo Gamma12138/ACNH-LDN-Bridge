@@ -89,12 +89,18 @@ class Bridge:
         self.logged_leftovers: set[tuple[str, tuple[str, ...]]] = set()
         self.compressed_logged = False
         self.failed_stations: set[str] = set()
+        self.logged_errors: set[str] = set()
         self._ldn: Any = None
+
+    def _log_once(self, key: str, message: str) -> None:
+        """Report a recurring fault once instead of on every packet."""
+        if key not in self.logged_errors:
+            self.logged_errors.add(key)
+            log(message)
 
     async def run(self) -> None:
         import ldn
         import trio
-        from ldn_bridge import emulator_link
 
         self._ldn = ldn
         options = self.options
@@ -104,9 +110,7 @@ class Bridge:
             raise SystemExit("prod.keys is missing: " + ", ".join(missing))
 
         log("Reading Project Dodo's local-play session...")
-        info = await emulator_link.scan(
-            options.game_ip, options.mitm_port, SESSION_SCAN_TIMEOUT_SECONDS
-        )
+        info = await self._read_session()
         if info is None:
             raise SystemExit(
                 "Project Dodo is not hosting local play. Open the airport gate, then run again."
@@ -139,6 +143,24 @@ class Bridge:
         async with ldn.create_network(param) as ap:
             self.ap = ap
             await self._serve(ap, param, info)
+
+    async def _read_session(self) -> Any:
+        """Read the initial session, turning a dead endpoint into a clear error."""
+        from ldn_bridge import emulator_link
+
+        try:
+            return await emulator_link.scan(
+                self.options.game_ip,
+                self.options.mitm_port,
+                SESSION_SCAN_TIMEOUT_SECONDS,
+            )
+        except OSError as error:
+            detail = str(error).rstrip(" .。")
+            raise SystemExit(
+                f"Could not reach Project Dodo at {self.options.game_ip}:"
+                f"{self.options.mitm_port}: {detail}. Start Project Dodo, open the "
+                "airport gate, then run again."
+            ) from None
 
     def _network_param(self, info: Any, keys: Any, passphrase: bytes) -> Any:
         """Describe the access point that mirrors Project Dodo's session."""
@@ -319,7 +341,16 @@ class Bridge:
                         f"{source[0]}:{source[1]} -> PC, {len(payload)}B, "
                         f"head {payload[:4].hex()}"
                     )
-                await self.pc_udp.sendto(payload, (options.game_ip, options.pia_port))
+                try:
+                    await self.pc_udp.sendto(
+                        payload, (options.game_ip, options.pia_port)
+                    )
+                except OSError as error:
+                    # Windows reports ICMP port-unreachable as a reset on the next call.
+                    self._log_once(
+                        "game-send",
+                        f"Project Dodo is not accepting game traffic: {error}",
+                    )
                 moved = True
             await trio.sleep(0 if moved else 0.003)
 
@@ -331,7 +362,15 @@ class Bridge:
         if rewriter is None:
             raise RuntimeError("the Pia rewriter is not initialised")
         while True:
-            payload, _source = await self.pc_udp.recvfrom(65535)
+            try:
+                payload, _source = await self.pc_udp.recvfrom(65535)
+            except OSError as error:
+                self._log_once(
+                    "game-recv",
+                    f"Project Dodo's game socket reset: {error}. Retrying.",
+                )
+                await trio.sleep(0.05)
+                continue
             self.traffic["pc_to_switch"] += 1
             stations = [p for p in self.ap.info().participants[1:] if p.connected]
             if self.traffic["pc_to_switch"] <= FIRST_TRAFFIC_LOG_LIMIT:
@@ -405,18 +444,36 @@ class Bridge:
                 "compressed messages is not implemented."
             )
 
+    async def _scan_game(self) -> Any:
+        """Poll Project Dodo, treating a reset socket as an ordinary miss."""
+        from ldn_bridge import emulator_link
+
+        try:
+            current = await emulator_link.scan(
+                self.options.game_ip,
+                self.options.mitm_port,
+                SESSION_POLL_TIMEOUT_SECONDS,
+            )
+        except OSError as error:
+            # Project Dodo closing or restarting its ldn_mitm socket surfaces here as
+            # WSAECONNRESET; it must not end the bridge.
+            detail = str(error).rstrip(" .。")
+            self._log_once(
+                "scan",
+                f"Project Dodo stopped answering the session scan: {detail}. Retrying.",
+            )
+            return None
+        self.logged_errors.discard("scan")
+        return current
+
     async def _watch_game(self) -> None:
         import trio
-        from ldn_bridge import emulator_link
         from ldn_bridge.hosting import HostTracker
 
-        options = self.options
         ldn = self._ldn
         tracker = HostTracker(misses_allowed=3)
         while True:
-            current = await emulator_link.scan(
-                options.game_ip, options.mitm_port, SESSION_POLL_TIMEOUT_SECONDS
-            )
+            current = await self._scan_game()
             if tracker.update(current) and tracker.session is not None:
                 session = tracker.session
                 if bytes(session.session_id)[:16] != bytes(self.ap.info().ssid)[:16]:
