@@ -6,6 +6,14 @@ ACNH LDN Bridge 用于让未改机的正版主机加入由
 [Project Dodo](https://github.com/Nycolazs/ProjectDodo) 中运行的
 《集合啦！动物森友会》所托管的本地联机岛屿。
 
+我做这个桥接最初是为了在自己的岛上集齐六种水果。把社区分享的岛屿存档
+导入 Project Dodo，在电脑端打开机场并选择本地联机，就能用未改机的正版
+Switch 登岛，把自己岛上缺少的水果或其他物品带回去。
+
+存档来自 Anrei 在 GBAtemp 分享的通关后平岛，下载页标注的存档版本是
+`3.0.1`。通过本桥接联机时，Switch 和 Project Dodo 运行的游戏版本都须为
+`3.0.3`。[Anrei 的 GBAtemp 岛屿存档](https://gbatemp.net/download/animal-crossing-new-horizons-post-game-dlc-empty-flat-island-empty-critterpedia-all-unlocked.39784/)
+
 这个桥接程序从 Project Dodo 的 `ldn_mitm` 接口取得岛屿会话，通过运行
 pokeldn LDN 无线基础固件的 ESP32-C3 将该 LDN 会话提供给 Switch，并在
 Project Dodo 与 ESP32 链路本地网络之间转换 LDN 控制流量以及 Pia UDP

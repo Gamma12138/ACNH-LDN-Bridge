@@ -1,11 +1,25 @@
 # Windows setup
 
-Run the bootstrap from a PowerShell prompt in this repository. It checks out the
+Double-click `setup.cmd` or run `setup.ps1` from PowerShell. The setup checks out the
 pinned upstream repositories, applies the pokeldn patch, and creates the
-bridge's Python environment.
+bridge's Python environment in `.venv`. The script uses `uv` to create the
+environment and install dependencies when `uv` is on PATH. Otherwise it uses
+Python's built-in `venv` and `pip`. Both modes reuse an existing `.venv`.
 
 ```powershell
 .\setup.ps1
+```
+
+After installation, setup checks for a reply from pokeldn's LDN radio firmware
+on an ESP32-C3. It also checks that Project Dodo (`acnh.exe`) is running and
+that its Animal Crossing island responds to a local-play search. Setup shows
+any missing prerequisites so you can address them before starting the bridge.
+
+By default setup checks USB serial ports and searches for the island at
+`127.0.0.1`. You can also specify the serial port and Project Dodo address.
+
+```powershell
+.\setup.ps1 -Port COM7 -GameIp 169.254.49.1
 ```
 
 If you need to build Project Dodo, use its Windows build instructions and supply

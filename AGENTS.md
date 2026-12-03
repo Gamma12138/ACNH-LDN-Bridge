@@ -1,0 +1,59 @@
+# ACNH LDN Bridge
+
+## Project scope
+
+ACNH LDN Bridge lets an unmodified Nintendo Switch visit an Animal Crossing: New Horizons island hosted in Project Dodo. The original use case is importing a community island save into Project Dodo, opening the PC island for local play, and bringing missing fruit or other items back to the player's Switch island. The README files link to the source save.
+
+The supported session has Project Dodo as host and the Switch as visitor. Both games use version `3.0.3` in the verified configuration. The source save's version is recorded separately in the README files.
+
+## Repository map
+
+- [README.md](README.md) and [README.zh-CN.md](README.zh-CN.md) describe the purpose, dependencies, hardware, and verified setup.
+- [SETUP.md](SETUP.md) documents Windows setup and the launch arguments. [setup.cmd](setup.cmd) is the interactive wrapper for [setup.ps1](setup.ps1).
+- [c3_bridge.py](c3_bridge.py) is the bridge entry point. It discovers an open Project Dodo session through `ldn_mitm`, advertises it over ESP32-C3 with pokeldn's LDN radio firmware, and relays Pia game traffic.
+- [check_esp32.py](check_esp32.py) confirms the board target and radio firmware through a serial handshake. [check_pc_island.py](check_pc_island.py) checks that an Animal Crossing session answers a local-play search. [capture_projectdodo_secret.py](capture_projectdodo_secret.py) retrieves the local session passphrase for the bridge.
+- [ProjectDodo](ProjectDodo), [pokeldn](pokeldn), and [ldn-bridge](ldn-bridge) are pinned Git submodules. Setup applies [the pokeldn patch](patches/pokeldn-acnh.patch) to the pinned source. Keep project-specific changes to pokeldn reproducible through that patch.
+
+## Running the bridge on Windows
+
+Use PowerShell from this repository root. For a fresh checkout, run `.\setup.ps1` to initialize submodules and install dependencies. It prefers `uv` and falls back to Python's `venv` and `pip` when `uv` is unavailable. The setup also checks the radio firmware, the Project Dodo process, and the open airport. Use `-Port` and `-GameIp` to target a specific serial port and Project Dodo address.
+
+Use the user's existing Project Dodo installation. For a live test, have Project Dodo load the intended save and open the airport to visitors via **Local Play**. Connect an ESP32-C3 over USB with pokeldn's LDN radio firmware already installed. If the bridge is already running, use its process status and recent logs to check the radio before trying to open the same serial port.
+
+Run the checks individually when the Python environment is already set up.
+
+```powershell
+.\.venv\Scripts\python.exe .\check_esp32.py
+.\.venv\Scripts\python.exe .\check_pc_island.py --mitm-only
+```
+
+The island check defaults to `127.0.0.1`. Pass `--host` if the game is reachable at another local IPv4 address. Confirm that the passphrase belongs to the current Project Dodo session and use the local capture script if needed.
+
+Launch `c3_bridge.py` with the detected serial port and the user's local `prod.keys` path. Use [SETUP.md](SETUP.md) to construct the command from the current machine's values.
+
+- `--game-ip` is the PC endpoint for discovery and the game UDP relay.
+- `--control-ip` is the PC address the bridge uses for the TCP control connection.
+- `--game-private-ip` is the address Project Dodo advertises in Pia station records. It can differ from `--game-ip`.
+- `--switch-ip` is the PC-side IPv4 alias assigned to the bridged Switch node. Verify that the alias is assigned on the PC before launch.
+- `--mitm-port` defaults to `11452` for discovery and control. `--pia-port` defaults to UDP `12345` for game traffic.
+
+Treat rebuilding Project Dodo, flashing firmware, and replacing saves as separate tasks. Bridge setup uses the installed game and the firmware already on the board.
+
+## Verifying and troubleshooting
+
+1. **Island discovery.** `check_pc_island.py --mitm-only` should report an Animal Crossing session. If it times out, confirm the PC airport is hosting Local Play and check the target address.
+2. **Radio and relay startup.** Look for `C3 AP is up` and verify the bridge stays running with its Pia UDP socket bound. A busy COM port may belong to an existing bridge or a serial monitor.
+3. **Switch joins.** Search from the Switch airport via Local Play. A station connection followed by both `Switch UDP` and `PC UDP` confirms traffic in both directions. Ask the user to confirm their character actually lands on the PC island.
+4. **Join stalls after the island is found.** First compare the game versions and the current aliases with the addresses being advertised. A mismatch between the Pia Station or Mesh records and the LDN node addresses can stall the join after wireless association.
+
+For changes that can be checked without the console, run syntax and argument checks before calling them verified.
+
+```powershell
+.\.venv\Scripts\python.exe -m py_compile c3_bridge.py check_esp32.py check_pc_island.py capture_projectdodo_secret.py
+.\.venv\Scripts\python.exe .\c3_bridge.py --help
+git diff --check
+```
+
+## Local data
+
+Treat `prod.keys`, `.acnh_ldn_passphrase.hex`, game files, saves, and raw logs or radio captures as local data. Pass secrets by file path. Keep secret values and included local data out of Git, messages, and public attachments. When reporting a diagnostic, summarize the observed connection stage and quote only the relevant sanitized log lines.

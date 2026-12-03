@@ -6,6 +6,16 @@ ACNH LDN Bridge lets an unmodified retail console join the local-play island
 hosted by *Animal Crossing: New Horizons* in
 [Project Dodo](https://github.com/Nycolazs/ProjectDodo).
 
+I built this bridge to collect all six fruits on my own island. I can import a
+community island save into Project Dodo, open the airport for local play,
+and visit from my unmodified Switch to bring missing fruit or other items
+back home.
+
+The source save is Anrei's post-game flat island on GBAtemp, listed as version
+`3.0.1`. For local play with this bridge, run the game at version `3.0.3` on
+both the Switch and Project Dodo.
+[Anrei's island save on GBAtemp](https://gbatemp.net/download/animal-crossing-new-horizons-post-game-dlc-empty-flat-island-empty-critterpedia-all-unlocked.39784/)
+
 The bridge takes the island from Project Dodo's `ldn_mitm` interface, publishes
 the same LDN session over an ESP32-C3 running pokeldn's LDN wireless base
 firmware, and translates the LDN control traffic and Pia UDP traffic and
