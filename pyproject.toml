@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "acnh-ldn-bridge"
+version = "0.1.0"
+description = "Local-play bridge that lets an unmodified Switch visit an Animal Crossing: New Horizons island hosted in Project Dodo."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "AGPL-3.0-or-later" }
+dependencies = [
+    "ldn",
+    "pycryptodome==3.24.1",
+    "trio==0.35.0",
+    "zstandard==0.25.0",
+    "pyserial==3.5",
+    "unicorn==2.1.4",
+    "websockets==17.4",
+    "certifi==2026.10.23",
+    "bleak==3.1.0",
+]
+
+[project.scripts]
+acnh-ldn-bridge = "acnh_bridge.cli:main"
+
+[dependency-groups]
+dev = ["mypy>=1.13"]
+
+# The vendored LDN copy carries the host-side fixes this bridge depends on, so it
+# is installed from the pinned submodule instead of PyPI.
+[tool.uv.sources]
+ldn = { path = "pokeldn/vendor/LDN", editable = true }
+
+[tool.uv]
+package = true
+
+[tool.setuptools]
+packages = ["acnh_bridge"]
+py-modules = []
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+ignore_missing_imports = true
+files = [
+    "acnh_bridge",
+    "c3_bridge.py",
+    "capture_projectdodo_secret.py",
+    "check_esp32.py",
+    "check_pc_island.py",
+]

@@ -129,28 +129,32 @@ try {
         Write-Host 'uv is unavailable. Setting up the bridge with Python venv and pip.'
     }
 
-    if (-not (Test-Path -LiteralPath $BridgePython)) {
-        if ($Uv) {
-            $VenvResult = Invoke-LoggedCommand $Uv.Source @('venv', '--python', $Python, $VenvPath)
-        } else {
-            $VenvResult = Invoke-LoggedCommand $Python @('-m', 'venv', $VenvPath)
-        }
-        if ($VenvResult -ne 0) { throw 'Could not create the Python virtual environment.' }
-    }
-
-    Push-Location -LiteralPath $RadioRepo
+    Push-Location -LiteralPath $ProjectRoot
     try {
         if ($Uv) {
-            $InstallResult = Invoke-LoggedCommand $Uv.Source @('pip', 'install', '--python', $BridgePython, '-r', 'requirements.txt')
+            # uv owns the environment: pyproject.toml declares the dependencies and
+            # uv.lock pins the resolved set.
+            $SyncArgs = @('sync')
+            if ($Python -ne 'python') { $SyncArgs += @('--python', $Python) }
+            $InstallResult = Invoke-LoggedCommand $Uv.Source $SyncArgs
+            if ($InstallResult -ne 0) { throw 'Could not sync the uv environment.' }
+            if (-not (Test-Path -LiteralPath $BridgePython)) {
+                throw 'uv reported success but the environment is missing. Run uv sync again.'
+            }
         } else {
+            if (-not (Test-Path -LiteralPath $BridgePython)) {
+                if ((Invoke-LoggedCommand $Python @('-m', 'venv', $VenvPath)) -ne 0) {
+                    throw 'Could not create the Python virtual environment.'
+                }
+            }
             if ((Invoke-LoggedCommand $BridgePython @('-m', 'pip', '--version')) -ne 0) {
                 if ((Invoke-LoggedCommand $BridgePython @('-m', 'ensurepip', '--upgrade')) -ne 0) {
                     throw 'Could not bootstrap pip in the virtual environment.'
                 }
             }
             $InstallResult = Invoke-LoggedCommand $BridgePython @('-m', 'pip', 'install', '-r', 'requirements.txt')
+            if ($InstallResult -ne 0) { throw 'Could not install the Python dependencies.' }
         }
-        if ($InstallResult -ne 0) { throw 'Could not install the Python dependencies.' }
     } finally {
         Pop-Location
     }
