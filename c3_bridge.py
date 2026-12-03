@@ -101,6 +101,15 @@ def _rewrite_station_location(
     return changed
 
 
+def _compressed_message_carries(data: bytes, address: bytes) -> bool:
+    """Whether a zlib message body mentions an address that should be translated."""
+    try:
+        body = zlib.decompress(data)
+    except zlib.error:
+        return False
+    return address in body
+
+
 def _iter_message_payloads(data: bytes):
     """Yield raw Pia message payload spans without decompressing them."""
     offset = 0
@@ -173,6 +182,8 @@ class AcnhPiaAddressRewriter:
         self.native_host_ip = native_host_ip
         # Addresses that should have been translated but survived the last rewrite.
         self.last_leftovers: tuple[str, ...] = ()
+        # Set when a zlib message carried a translated address and was left untouched.
+        self.last_skipped_compressed = False
 
     def _rewrite_message_payload(
         self,
@@ -249,6 +260,7 @@ class AcnhPiaAddressRewriter:
     ) -> tuple[bytes, tuple[int, ...], tuple[tuple[str, str, int], ...]]:
         """Return the rewritten packet, its protocols, and applied address mappings."""
         self.last_leftovers = ()
+        self.last_skipped_compressed = False
         try:
             if (
                 len(packet) < PIA_HEADER_SIZE
@@ -286,6 +298,13 @@ class AcnhPiaAddressRewriter:
             counts: dict[tuple[str, str], int] = {}
             for protocol, start, end, compressed in _iter_message_payloads(plaintext):
                 if compressed:
+                    # Recompressing changes the message length, so the framing would have to be
+                    # rebuilt and the packet would grow. Report the case instead of guessing.
+                    for old_ip, _new_ip in mappings:
+                        if _compressed_message_carries(
+                            plaintext[start:end], socket.inet_aton(old_ip)
+                        ):
+                            self.last_skipped_compressed = True
                     continue
                 for old_ip, new_ip in mappings:
                     old_address = socket.inet_aton(old_ip)
@@ -508,9 +527,10 @@ def main() -> int:
 
     tx_done_count = 0
     status_count = 0
+    status_last_log = 0.0
 
     def on_radio_message(message_type: int, payload: bytes) -> None:
-        nonlocal tx_done_count, status_count
+        nonlocal tx_done_count, status_count, status_last_log
         if message_type == esp32.MSG_TX_DONE and len(payload) >= 36:
             tx_done_count += 1
             _, elapsed_us, acked, interface, length, header = struct.unpack_from(
@@ -527,7 +547,11 @@ def main() -> int:
                 )
         elif message_type == esp32.MSG_STATUS:
             status_count += 1
-            log(f"Radio status: {payload.decode(errors='replace')}")
+            # The board reports the same counters twice a second; keep them but not in the way.
+            now = time.monotonic()
+            if status_last_log == 0.0 or now - status_last_log >= 30:
+                status_last_log = now
+                log(f"Radio status: {payload.decode(errors='replace')}")
 
     radio.subscribe(on_radio_message)
 
@@ -649,6 +673,7 @@ def main() -> int:
             )
             pia_logged_protocols: set[tuple[str, tuple[int, ...]]] = set()
             pia_leftover_logged: set[tuple[str, tuple[str, ...]]] = set()
+            pia_compressed_logged = False
             pia_rewrite_packets = 0
             pia_rewrite_fields = 0
             log(
@@ -711,7 +736,7 @@ def main() -> int:
                     await trio.sleep(0 if moved else 0.003)
 
             async def game_to_switch() -> None:
-                nonlocal pia_rewrite_packets, pia_rewrite_fields
+                nonlocal pia_rewrite_packets, pia_rewrite_fields, pia_compressed_logged
                 failed_stations: set[str] = set()
                 while True:
                     payload, _source = await pc_udp.recvfrom(65535)
@@ -770,6 +795,13 @@ def main() -> int:
                                     "Check whether the game added a message layout "
                                     "this bridge does not translate."
                                 )
+                        if pia_rewriter.last_skipped_compressed and not pia_compressed_logged:
+                            pia_compressed_logged = True
+                            log(
+                                "A zlib-compressed Pia message carried a translated "
+                                "address and was left as is. Translation inside "
+                                "compressed messages is not implemented."
+                            )
                         try:
                             ldn_udp.sendto(
                                 outgoing_payload,

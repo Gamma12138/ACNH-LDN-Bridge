@@ -4,6 +4,7 @@ import struct
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 from unittest import mock
 
@@ -313,6 +314,30 @@ class PiaAddressRewriterTests(unittest.TestCase):
         self.assertEqual(output, packet)
         self.assertEqual(applied, ())
         self.assertEqual(rewriter.last_leftovers, (GAME_PRIVATE_IP,))
+
+    def test_compressed_message_with_a_translated_address_is_reported(self) -> None:
+        rewriter = make_rewriter()
+        compressed = zlib.compress(
+            b"mesh" + bytes.fromhex("c000020a") + b"tail"
+        )
+        message = pia5.build_message(
+            compressed,
+            protocol=0x68,
+            message_flags=0x11 | pia5.MESSAGE_FLAG_ZLIB,
+        )
+        packet = make_packet(rewriter, message, encrypted=False, footer_size=0)
+
+        output, protocols, applied = rewriter.rewrite(
+            packet,
+            SWITCH_PROXY_IP,
+            SWITCH_LDN_IP,
+        )
+
+        self.assertEqual(output, packet)
+        self.assertEqual(protocols, ())
+        self.assertEqual(applied, ())
+        self.assertTrue(rewriter.last_skipped_compressed)
+        self.assertEqual(rewriter.last_leftovers, ())
 
 
 class CaptureTests(unittest.TestCase):
