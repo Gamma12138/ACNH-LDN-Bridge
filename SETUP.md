@@ -94,7 +94,7 @@ the ESP32-C3 connected over USB and running pokeldn's LDN wireless base firmware
 capture the LDN passphrase from the local game session.
 
 ```powershell
-uv run python .\capture_projectdodo_secret.py --log "C:\path\to\nx_play.log"
+uv run python -m acnh_bridge.capture --log "C:\path\to\nx_play.log"
 ```
 
 Without `--log`, the capture tool checks `NX_LOG`, the current directory,
@@ -107,7 +107,7 @@ loopback profile. The profile uses `169.254.49.2` for the Switch node and detect
 the PC's current LAN IPv4 address for Project Dodo control and Pia traffic.
 
 ```powershell
-uv run python .\c3_bridge.py --port "COM7" --keys "C:\path\to\prod.keys" `
+uv run python -m acnh_bridge --port "COM7" --keys "C:\path\to\prod.keys" `
     --profile loopback
 ```
 
