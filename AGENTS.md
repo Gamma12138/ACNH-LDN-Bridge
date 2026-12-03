@@ -19,7 +19,7 @@ Project Dodo is a separately installed application. For tasks that require inspe
 
 ## Running the bridge on Windows
 
-Use PowerShell from this repository root. For a fresh checkout, run `.\setup.ps1` to initialize submodules and install dependencies. It prefers `uv` and falls back to Python's `venv` and `pip` when `uv` is unavailable. The setup also checks the radio firmware, the Project Dodo process, and the open airport. Use `-Port` and `-GameIp` to target a specific serial port and Project Dodo address.
+Use PowerShell from this repository root. For a fresh checkout, run `.\setup.ps1` to initialize submodules and install dependencies. It prefers `uv` and falls back to Python's `venv` and `pip` when `uv` is unavailable. The setup also checks the radio firmware, the Project Dodo process, and the open airport. Setup starts the bridge in the foreground once its checks pass and records the output in `logs/setup-*.log`. Use `-CheckOnly` for installation and readiness checks. See `SETUP.md` for the launch arguments.
 
 Use the user's existing Project Dodo installation. For a live test, have Project Dodo load the intended save and open the airport to visitors via **Local Play**. Connect an ESP32-C3 over USB with pokeldn's LDN radio firmware already installed. If the bridge is already running, use its process status and recent logs to check the radio before trying to open the same serial port.
 

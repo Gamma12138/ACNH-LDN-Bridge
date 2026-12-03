@@ -55,8 +55,10 @@ def main():
         requested = args.port or "a USB serial port"
         print(f"WARNING: Could not find {requested}. Connect the ESP32-C3 using a USB data cable.")
         return 1
-    if any(check_port(port.device) for port in ports):
-        return 0
+    for port in ports:
+        if check_port(port.device):
+            print(f"Radio ready on {port.device.upper()}.")
+            return 0
 
     print("WARNING: No usable ESP32-C3 with pokeldn LDN radio firmware was confirmed.")
     return 1
