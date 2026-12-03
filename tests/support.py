@@ -72,6 +72,7 @@ def make_packet(
     if encrypted:
         iv = pia5.gcm_iv(rewriter.station_crc, source_variable, nonce)
         ciphertext, tag = pia5.encrypt_payload(rewriter.session_key, iv, plaintext)
+        ciphertext = bytes(ciphertext)
         header[constants.PIA_TAG_OFFSET : constants.PIA_CIPHERTEXT_OFFSET] = tag
     else:
         ciphertext = plaintext
@@ -102,7 +103,7 @@ def plaintext_for_packet() -> bytes:
         protocol=0x68,
         message_flags=0x11,
     )
-    return local_message + unrelated_message
+    return bytes(local_message + unrelated_message)
 
 
 def build_connection_request_message() -> bytes:
@@ -121,10 +122,12 @@ def build_connection_request_message() -> bytes:
         protocols=((0x14, 1),),
         location=location,
     )
-    return pia5.build_message(
-        request,
-        protocol=station_protocol.PROTOCOL,
-        message_flags=0x01,
+    return bytes(
+        pia5.build_message(
+            request,
+            protocol=station_protocol.PROTOCOL,
+            message_flags=0x01,
+        )
     )
 
 
@@ -150,8 +153,10 @@ def build_mesh_update_message() -> bytes:
         + bytes((1, 0, 2, 0))
         + entries
     )
-    return pia5.build_message(
-        update,
-        protocol=mesh_protocol.PROTOCOL,
-        message_flags=0x01,
+    return bytes(
+        pia5.build_message(
+            update,
+            protocol=mesh_protocol.PROTOCOL,
+            message_flags=0x01,
+        )
     )
