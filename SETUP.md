@@ -13,8 +13,9 @@ Python's built-in `venv` and `pip`. Both modes reuse an existing `.venv`.
 Setup checks the ESP32-C3 radio and its pokeldn firmware, then searches for
 the open Project Dodo island. When both checks pass, setup starts the bridge
 in the same window. It detects the working serial port and prompts for any
-missing launch values. Use Ctrl+C to stop the bridge. Setup and bridge output
-is saved to `logs/setup-*.log`.
+missing launch values. Stop the bridge with Ctrl+C in its window, by running
+`.\stop.ps1`, or by double-clicking `stop.cmd`. Setup and bridge output is
+saved to `logs/setup-*.log`. The stop scripts write to `logs/stop-*.log`.
 
 Use `-CheckOnly` to install dependencies and check the radio and airport.
 Setup searches at `127.0.0.1` by default. Use `-GameIp` if Project Dodo is

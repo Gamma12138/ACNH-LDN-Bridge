@@ -9,7 +9,7 @@ The supported session has Project Dodo as host and the Switch as visitor. Both g
 ## Repository map
 
 - [README.md](README.md) and [README.zh-CN.md](README.zh-CN.md) describe the purpose, dependencies, hardware, and verified setup.
-- [SETUP.md](SETUP.md) documents Windows setup and the launch arguments. [setup.cmd](setup.cmd) is the interactive wrapper for [setup.ps1](setup.ps1).
+- [SETUP.md](SETUP.md) documents Windows setup and the launch arguments. [setup.cmd](setup.cmd) is the interactive wrapper for [setup.ps1](setup.ps1). Use [stop.ps1](stop.ps1) or [stop.cmd](stop.cmd) to stop the bridge started from this checkout. Check `logs/stop-*.log` for the shutdown result.
 - [c3_bridge.py](c3_bridge.py) is the bridge entry point. It discovers an open Project Dodo session through `ldn_mitm`, advertises it over ESP32-C3 with pokeldn's LDN radio firmware, and relays Pia game traffic.
 - [check_esp32.py](check_esp32.py) confirms the board target and radio firmware through a serial handshake. [check_pc_island.py](check_pc_island.py) checks that an Animal Crossing session answers a local-play search. [capture_projectdodo_secret.py](capture_projectdodo_secret.py) retrieves the local session passphrase for the bridge.
 - [pokeldn](pokeldn) and [ldn-bridge](ldn-bridge) are pinned Git submodules. Setup applies [the pokeldn patch](patches/pokeldn-acnh.patch) to the pinned source. Keep project-specific changes to pokeldn reproducible through that patch.

@@ -202,6 +202,8 @@ def main() -> int:
     from ldn_bridge.hosting import HostTracker
     passphrase = read_passphrase(Path(args.passphrase_file))
     control_ip = args.control_ip or args.game_ip
+    stop_request = ROOT / "logs" / f".bridge-stop-{os.getpid()}.request"
+    stop_request.unlink(missing_ok=True)
 
     tx_done_count = 0
     status_count = 0
@@ -484,8 +486,15 @@ def main() -> int:
                         if scope := links.pop(event.index, None):
                             scope.cancel()
 
+            async def watch_stop(cancel_scope: trio.CancelScope) -> None:
+                while not stop_request.is_file():
+                    await trio.sleep(0.25)
+                log("Stop requested. Closing the bridge.")
+                cancel_scope.cancel()
+
             try:
                 async with trio.open_nursery() as nursery:
+                    nursery.start_soon(watch_stop, nursery.cancel_scope)
                     nursery.start_soon(events, nursery)
                     nursery.start_soon(watch_game)
                     nursery.start_soon(switch_to_game)
@@ -499,6 +508,8 @@ def main() -> int:
         trio.run(run)
     except KeyboardInterrupt:
         log("Stopped.")
+    finally:
+        stop_request.unlink(missing_ok=True)
     return 0
 
 
