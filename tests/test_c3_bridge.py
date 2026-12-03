@@ -295,6 +295,25 @@ class PiaAddressRewriterTests(unittest.TestCase):
         self.assertEqual(protocols, ())
         self.assertEqual(applied, ())
 
+    def test_unknown_layout_reports_the_address_it_could_not_translate(self) -> None:
+        rewriter = make_rewriter()
+        unknown = pia5.build_message(
+            b"before" + bytes.fromhex("c000020a") + b"after",
+            protocol=0x68,
+            message_flags=0x11,
+        )
+        packet = make_packet(rewriter, unknown, encrypted=False, footer_size=0)
+
+        output, protocols, applied = rewriter.rewrite(
+            packet,
+            SWITCH_PROXY_IP,
+            SWITCH_LDN_IP,
+        )
+
+        self.assertEqual(output, packet)
+        self.assertEqual(applied, ())
+        self.assertEqual(rewriter.last_leftovers, (GAME_PRIVATE_IP,))
+
 
 class CaptureTests(unittest.TestCase):
     def test_scan_log_reads_the_security_config_hex(self) -> None:

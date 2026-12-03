@@ -171,6 +171,8 @@ class AcnhPiaAddressRewriter:
         )
         self.game_private_ip = game_private_ip
         self.native_host_ip = native_host_ip
+        # Addresses that should have been translated but survived the last rewrite.
+        self.last_leftovers: tuple[str, ...] = ()
 
     def _rewrite_message_payload(
         self,
@@ -246,6 +248,7 @@ class AcnhPiaAddressRewriter:
         switch_ldn_ip: str | None = None,
     ) -> tuple[bytes, tuple[int, ...], tuple[tuple[str, str, int], ...]]:
         """Return the rewritten packet, its protocols, and applied address mappings."""
+        self.last_leftovers = ()
         try:
             if (
                 len(packet) < PIA_HEADER_SIZE
@@ -298,6 +301,15 @@ class AcnhPiaAddressRewriter:
                     if count:
                         key = (old_ip, new_ip)
                         counts[key] = counts.get(key, 0) + count
+
+            # A translated address that is still in the plaintext means a message layout this
+            # bridge does not know about, which otherwise looks like "traffic flows but the
+            # visitor never lands".
+            self.last_leftovers = tuple(
+                old_ip
+                for old_ip, _new_ip in mappings
+                if socket.inet_aton(old_ip) in rewritten
+            )
 
             if not counts:
                 return packet, (), ()
@@ -636,6 +648,7 @@ def main() -> int:
                 host_ip,
             )
             pia_logged_protocols: set[tuple[str, tuple[int, ...]]] = set()
+            pia_leftover_logged: set[tuple[str, tuple[str, ...]]] = set()
             pia_rewrite_packets = 0
             pia_rewrite_fields = 0
             log(
@@ -745,6 +758,17 @@ def main() -> int:
                                     f"{labels} for {station.ip_address}: {changes} "
                                     f"({replacements} field(s), "
                                     f"{pia_rewrite_packets} packet(s) total)"
+                                )
+                        leftovers = pia_rewriter.last_leftovers
+                        if leftovers:
+                            leftover_key = (station.ip_address, leftovers)
+                            if leftover_key not in pia_leftover_logged:
+                                pia_leftover_logged.add(leftover_key)
+                                log(
+                                    "Pia address still present after rewriting for "
+                                    f"{station.ip_address}: {', '.join(leftovers)}. "
+                                    "Check whether the game added a message layout "
+                                    "this bridge does not translate."
                                 )
                         try:
                             ldn_udp.sendto(
