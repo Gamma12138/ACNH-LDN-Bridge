@@ -40,6 +40,16 @@ This project is specifically for the Nintendo Switch release of
 adapter and does not provide the game, the recompiled executable, console keys,
 or local-play credentials.
 
+### Local play screenshots
+
+| Island hosted in Project Dodo | Switch finds Blank Isle at the airport |
+| --- | --- |
+| ![The host character on the island in Project Dodo](docs/screenshots/project-dodo-island.png) | ![Switch airport dialog listing Blank Isle as a destination](docs/screenshots/switch-island-discovery.jpg) |
+
+| Project Dodo shows the visitor's incoming flight | Both players together on the PC-hosted island |
+| --- | --- |
+| ![Incoming visitor flight shown in Project Dodo](docs/screenshots/project-dodo-arrival.png) | ![The Switch visitor and PC host together after landing](docs/screenshots/project-dodo-together.png) |
+
 ## Upstream dependencies
 
 The tested tree uses the following upstream revisions. The bridge imports
@@ -82,6 +92,12 @@ The tested setup requires:
 - The current ACNH LDN passphrase extracted from the local Project Dodo process
   or its redirected stdout.
 
+**Optional OLED display.** With a compatible display such as an SSD1306
+connected to the ESP32-C3, pokeldn plays its built-in Pokémon-themed
+Poké Ball animation while waiting for a connection. Once the Switch
+connects, the screen shows `linked` and the receive and transmit counters.
+[Display and wiring guide](https://github.com/Decryptu/pokeldn/blob/52e0de4d62795b8608d72de2c8dd91ffe5792e26/docs/hardware_esp32.md#the-screen)
+
 [Windows setup and launch arguments](SETUP.md)
 
 The `prod.keys` file, captured passphrase, Project Dodo game data, raw radio
@@ -91,27 +107,19 @@ They must not be included in a release, issue report, or public log attachment.
 ## Tested environment
 
 - Computer: ASUS TUF Gaming A15 `FA506IV`
-- CPU: AMD Ryzen 7 4800H, 8 cores / 16 threads
-- RAM: 23.4 GiB visible to Windows
-- GPU: NVIDIA GeForce RTX 2060 and AMD Radeon integrated graphics
-- OS: Windows 11 Pro Insider Preview, version `10.0.28020`
-- Python: CPython `3.12.10` in a Windows virtual environment
-- Recompiled game: Project Dodo reporting *Animal Crossing: New Horizons*
-  version `3.0.3`
-- Radio board: ESP32-C3 using a `USB-SERIAL CH340K` adapter on `COM7`
-- Serial speed: `921600` baud
+- CPU: AMD Ryzen 7 4800H
+- GPU: NVIDIA GeForce RTX 2060
+- OS: Windows
+- Python: 3.12
+- Recompiled game: *Animal Crossing: New Horizons* `3.0.3` in Project Dodo
+- Radio board: ESP32-C3
 - Console: one unmodified first-generation Nintendo Switch (NS1)
-- Network transport: LDN over an ESP32 access point, with Pia traffic using packet header version `9`
 
-The tested session progressed through LDN authentication, Pia connection and
-mesh setup, and continued game traffic. The bridge rewrote Project Dodo's PC LAN
-addresses to the link-local addresses assigned by the ESP32-C3 local network.
+With the PC connected to a phone hotspot, the Switch visited the island via
+Local Play and continued exchanging game data in both directions.
 
-Dependency installation with `uv` and with `venv` + `pip` was verified in
-separate clean test copies. The full flow from a clean checkout to visiting
-an island on real hardware still needs verification, as do other computers,
-ESP32-C3 boards or USB adapters, other game versions, multiple consoles, and
-long-running sessions.
+Dependency installation with `uv` and with `venv` + `pip` was verified in clean
+test copies. The island visit was tested in an already configured environment.
 
 Nintendo Switch 2 (NS2) is untested. Test results and compatibility reports
 are welcome, especially from NS2 users. [GitHub Issues](https://github.com/Gamma12138/ACNH-LDN-Bridge/issues)

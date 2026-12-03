@@ -29,6 +29,16 @@ LDN 无线基础固件的 ESP32-C3 上建立无线 LDN 网络并广播岛屿信�
 本项目专门针对 Nintendo Switch 版的《集合啦！动物森友会》，不是通用的
 模拟器网络适配器。本项目不提供游戏、重编译程序、主机密钥或本地联机凭据。
 
+### 本地联机实测截图
+
+| Project Dodo 中的 PC 岛 | Switch 在机场搜到 Blank Isle 岛 |
+| --- | --- |
+| ![Project Dodo 中站在岛上的房主角色](docs/screenshots/project-dodo-island.png) | ![Switch 机场对话显示可前往 Blank Isle 岛](docs/screenshots/switch-island-discovery.jpg) |
+
+| Project Dodo 显示访客航班抵达 | 两位玩家在 PC 岛上同框 |
+| --- | --- |
+| ![Project Dodo 中显示访客航班正在抵达](docs/screenshots/project-dodo-arrival.png) | ![登岛后 Switch 访客和 PC 房主同框](docs/screenshots/project-dodo-together.png) |
+
 ## 上游依赖
 
 当前测试通过的工作区使用了以下上游提交。桥接程序使用了 LDN 实现中的部分
@@ -67,6 +77,11 @@ LDN 无线基础固件的 ESP32-C3 上建立无线 LDN 网络并广播岛屿信�
 - 从本机 Project Dodo 进程或重定向的标准输出中取得的当前 ACNH LDN
   passphrase。
 
+**可选 OLED 屏幕。** ESP32-C3 接上 pokeldn 固件支持的屏幕（如 SSD1306）后，
+等待连接时会播放 pokeldn 自带的宝可梦精灵球动画。Switch 连上无线网络后，
+屏幕会显示 `linked` 和收发计数。
+[屏幕与接线说明](https://github.com/Decryptu/pokeldn/blob/52e0de4d62795b8608d72de2c8dd91ffe5792e26/docs/hardware_esp32.md#the-screen)
+
 [Windows 配置和启动参数（英文）](SETUP.md)
 
 `prod.keys`、取得的 passphrase、Project Dodo 游戏数据、原始无线抓包，
@@ -76,24 +91,17 @@ LDN 无线基础固件的 ESP32-C3 上建立无线 LDN 网络并广播岛屿信�
 ## 测试环境
 
 - 电脑：ASUS TUF Gaming A15 `FA506IV`
-- CPU：AMD Ryzen 7 4800H，8 核 / 16 线程
-- 内存：Windows 可见 23.4 GiB
-- GPU：NVIDIA GeForce RTX 2060 和 AMD Radeon 集成显卡
-- 操作系统：Windows 11 专业版 Insider Preview，版本 `10.0.28020`
-- Python：Windows 虚拟环境中的 CPython `3.12.10`
-- 重编译游戏：Project Dodo 报告的《集合啦！动物森友会》版本 `3.0.3`
-- 无线开发板：ESP32-C3，通过 `USB-SERIAL CH340K` 使用 `COM7`
-- 串口速度：`921600` baud
+- CPU：AMD Ryzen 7 4800H
+- GPU：NVIDIA GeForce RTX 2060
+- 操作系统：Windows
+- Python：3.12
+- 重编译游戏：Project Dodo 重编译的《集合啦！动物森友会》版本 `3.0.3`
+- 无线开发板：ESP32-C3
 - 主机：一台未改机的初代 Nintendo Switch（NS1）
-- 网络传输：ESP32 接入点承载的 LDN，以及报文头版本为 `9` 的 Pia 流量
 
-实测会话已经通过 LDN 认证、Pia 连接和 mesh 建立，并继续传输游戏数据。
-桥接程序将 Project Dodo 使用的电脑局域网地址转换为 ESP32-C3 本地网络
-分配的链路本地地址。
+PC 接入手机热点时，已验证 Switch 可以通过本地联机登岛，并持续双向传输游戏数据。
 
-已在独立的干净测试副本中验证 `uv` 和 `venv` + `pip` 两种依赖安装方式。
-从全新检出到实机登岛的完整流程仍待验证。其他待验证场景包括其他电脑、其他
-ESP32-C3 开发板或 USB 串口芯片、其他游戏版本、多台主机同时连接，以及长时间联机。
+已在干净测试副本中验证 `uv` 和 `venv` + `pip` 两种依赖安装方式。实机登岛测试使用的是已配置好的环境。
 
 Nintendo Switch 2（NS2）尚未测试。欢迎提交实测结果或报告兼容性问题，
 尤其欢迎 NS2 用户的反馈。[GitHub Issues](https://github.com/Gamma12138/ACNH-LDN-Bridge/issues)
