@@ -42,7 +42,7 @@ try {
                 throw 'Adding the loopback alias requires an administrator PowerShell window.'
             }
             New-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $Loopback.InterfaceIndex `
-                -IPAddress $Address -PrefixLength 32 -SkipAsSource $true | Out-Null
+                -IPAddress $Address -PrefixLength 24 -SkipAsSource $true | Out-Null
             Write-Host "Added $Address to the Windows loopback interface."
         }
     } else {
