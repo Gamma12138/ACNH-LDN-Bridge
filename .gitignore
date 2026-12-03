@@ -9,6 +9,8 @@ __pycache__/
 
 # Local game inputs, builds, and saves
 /private/
+# Optional local Project Dodo source checkout; the project is external
+/ProjectDodo/
 /game/
 /game-data/
 /user/
