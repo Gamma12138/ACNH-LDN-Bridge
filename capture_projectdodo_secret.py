@@ -1,13 +1,14 @@
-"""Recover the ACNH local-play passphrase from a locally running Project Dodo process.
+"""Recover the ACNH local-play passphrase from Project Dodo.
 
 Project Dodo logs the complete nn::ldn::SecurityConfig when the game opens local play. The
-written bytes may still be present in the process's readable heap after the console write. This
-tool scans the process for the log marker, validates the 0x44-byte SecurityConfig, and writes the
-passphrase to a private local file without printing it.
+preferred source is ``nx_play.log``. When that file is unavailable, Windows builds can fall back to
+scanning the running acnh.exe heap for the written bytes. The tool validates the 0x44-byte
+SecurityConfig and writes the passphrase to a private local file without printing it.
 """
 
 from __future__ import annotations
 
+import argparse
 import ctypes
 import os
 import re
@@ -40,31 +41,42 @@ class MEMORY_BASIC_INFORMATION(ctypes.Structure):
     ]
 
 
-kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-kernel32.OpenProcess.restype = wintypes.HANDLE
-kernel32.VirtualQueryEx.argtypes = [
-    wintypes.HANDLE,
-    ctypes.c_void_p,
-    ctypes.POINTER(MEMORY_BASIC_INFORMATION),
-    ctypes.c_size_t,
-]
-kernel32.VirtualQueryEx.restype = ctypes.c_size_t
-kernel32.ReadProcessMemory.argtypes = [
-    wintypes.HANDLE,
-    ctypes.c_void_p,
-    ctypes.c_void_p,
-    ctypes.c_size_t,
-    ctypes.POINTER(ctypes.c_size_t),
-]
-kernel32.ReadProcessMemory.restype = wintypes.BOOL
-kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-kernel32.CloseHandle.restype = wintypes.BOOL
+kernel32 = None
+if os.name == "nt":
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.VirtualQueryEx.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_void_p,
+        ctypes.POINTER(MEMORY_BASIC_INFORMATION),
+        ctypes.c_size_t,
+    ]
+    kernel32.VirtualQueryEx.restype = ctypes.c_size_t
+    kernel32.ReadProcessMemory.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_size_t,
+        ctypes.POINTER(ctypes.c_size_t),
+    ]
+    kernel32.ReadProcessMemory.restype = wintypes.BOOL
+    kernel32.QueryFullProcessImageNameW.argtypes = [
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        wintypes.LPWSTR,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
 
 
 def find_game_pid() -> int:
     import subprocess
 
+    if os.name != "nt":
+        raise RuntimeError("acnh.exe process discovery is available on Windows only")
     result = subprocess.run(
         ["tasklist", "/FI", "IMAGENAME eq acnh.exe", "/FO", "CSV", "/NH"],
         check=True,
@@ -78,7 +90,27 @@ def find_game_pid() -> int:
     return int(rows[0][1])
 
 
+def process_executable_path(pid: int) -> Path | None:
+    if kernel32 is None:
+        return None
+    process = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not process:
+        return None
+    try:
+        size = wintypes.DWORD(32768)
+        buffer = ctypes.create_unicode_buffer(size.value)
+        if not kernel32.QueryFullProcessImageNameW(
+            process, 0, buffer, ctypes.byref(size)
+        ):
+            return None
+        return Path(buffer.value)
+    finally:
+        kernel32.CloseHandle(process)
+
+
 def readable_regions(process):
+    if kernel32 is None:
+        raise RuntimeError("process memory scanning is available on Windows only")
     address = 0
     maximum = 0x7FFFFFFFFFFF
     info = MEMORY_BASIC_INFORMATION()
@@ -147,7 +179,7 @@ def scan(process):
 
 
 def scan_log(path: Path) -> dict[bytes, str]:
-    """Read SecurityConfig values from a redirected Project Dodo stdout log."""
+    """Read the latest SecurityConfig value from a Project Dodo runtime log."""
     candidates: dict[bytes, str] = {}
     if not path.exists():
         return candidates
@@ -172,18 +204,97 @@ def scan_log(path: Path) -> dict[bytes, str]:
             continue
         phrase = config[4 : 4 + phrase_size]
         if phrase:
-            candidates[phrase] = f"mode={mode} len={phrase_size} log line {line_number}"
+            candidates = {
+                phrase: f"mode={mode} len={phrase_size} log line {line_number}"
+            }
     return candidates
 
 
-def main() -> int:
-    candidates = scan_log(Path(__file__).resolve().parent / ".acnh_stdout.log")
-    source = "redirected Project Dodo log"
-    try:
-        if not candidates:
-            pid = find_game_pid()
+def discover_log_paths(game_pid: int | None = None) -> list[Path]:
+    paths: list[Path] = []
+    if configured := os.environ.get("NX_LOG"):
+        paths.append(Path(configured))
+
+    root = Path(__file__).resolve().parent
+    paths.extend(
+        (
+            root / ".acnh_stdout.log",
+            Path.cwd() / "nx_play.log",
+            Path.cwd() / "private" / "acnh" / "nx_play.log",
+            Path.cwd() / "recompdata" / "game" / "nx_play.log",
+        )
+    )
+
+    if game_pid is not None and (executable := process_executable_path(game_pid)):
+        directories = (executable.parent, executable.parent.parent)
+        for directory in directories:
+            paths.extend(
+                (
+                    directory / "nx_play.log",
+                    directory / "game" / "nx_play.log",
+                    directory / "logs" / "nx_play.log",
+                    directory / "recompdata" / "game" / "nx_play.log",
+                )
+            )
+
+    seen: set[Path] = set()
+    found: list[Path] = []
+    for path in paths:
+        if path not in seen and path.is_file():
+            seen.add(path)
+            found.append(path)
+    return found
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--log",
+        type=Path,
+        help="Project Dodo nx_play.log; otherwise discover common locations",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path(__file__).resolve().parent / ".acnh_ldn_passphrase.hex",
+    )
+    args = parser.parse_args(argv)
+
+    log_paths = [args.log] if args.log else []
+    game_pid = None
+    if not log_paths and os.name == "nt":
+        try:
+            game_pid = find_game_pid()
+        except (RuntimeError, OSError, ValueError):
+            pass
+    if not log_paths:
+        log_paths = discover_log_paths(game_pid)
+
+    candidates: dict[bytes, str] = {}
+    source = ""
+    log_candidates: list[tuple[float, Path, dict[bytes, str]]] = []
+    for path in log_paths:
+        if not path.is_file():
+            print(f"Project Dodo log not found: {path}", file=sys.stderr)
+            return 1
+        found = scan_log(path)
+        if found:
+            log_candidates.append((path.stat().st_mtime, path, found))
+    if log_candidates:
+        _, selected_path, candidates = max(
+            log_candidates,
+            key=lambda item: item[0],
+        )
+        source = f"Project Dodo log {selected_path.name}"
+
+    if not candidates and os.name == "nt":
+        try:
+            if game_pid is None:
+                game_pid = find_game_pid()
             process = kernel32.OpenProcess(
-                PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, False, pid
+                PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ,
+                False,
+                game_pid,
             )
             if not process:
                 raise OSError(ctypes.get_last_error(), "OpenProcess failed")
@@ -192,14 +303,14 @@ def main() -> int:
             finally:
                 kernel32.CloseHandle(process)
             source = "acnh.exe memory"
-    except Exception as error:
-        print(f"Could not recover SecurityConfig: {error}", file=sys.stderr)
-        return 1
+        except Exception as error:
+            print(f"Could not recover SecurityConfig: {error}", file=sys.stderr)
+            return 1
 
     if not candidates:
         print(
-            "No complete SecurityConfig remained in acnh.exe memory. Close the game and start "
-            "its executable from PowerShell with stdout redirected, then open local play again.",
+            "No complete SecurityConfig was found. Open local play again and pass Project Dodo's "
+            "nx_play.log with --log; closing and reopening local play creates a fresh entry.",
             file=sys.stderr,
         )
         return 2
@@ -212,15 +323,15 @@ def main() -> int:
         return 3
 
     phrase, detail = next(iter(candidates.items()))
-    output = Path(__file__).resolve().parent / ".acnh_ldn_passphrase.hex"
-    output.write_text(phrase.hex(), encoding="ascii")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(phrase.hex(), encoding="ascii")
     try:
-        os.chmod(output, 0o600)
+        os.chmod(args.output, 0o600)
     except OSError:
         pass
     print(
         f"Recovered one SecurityConfig from {source} ({detail}). Wrote it to "
-        f"{output.name}; value not shown."
+        f"{args.output.name}; value not shown."
     )
     return 0
 
