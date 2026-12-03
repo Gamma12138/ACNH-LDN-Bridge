@@ -16,48 +16,86 @@ in the same window. It detects the working serial port and prompts for any
 missing launch values. Stop the bridge with Ctrl+C in its window, by running
 `.\stop.ps1`, or by double-clicking `stop.cmd`. Setup and bridge output is
 saved to `logs/setup-*.log`. The stop scripts write to `logs/stop-*.log`.
+Setup also refuses to continue if either Git submodule no longer matches the
+tested revision.
 
 Use `-CheckOnly` to install dependencies and check the radio and airport.
-Setup searches at `127.0.0.1` by default. Use `-GameIp` if Project Dodo is
-reachable through a different local IPv4 address.
+Setup checks the local Project Dodo endpoint automatically. It tries the
+existing `169.254.49.1` loopback alias when available, then `127.0.0.1`.
+Use `-GameIp` to specify the endpoint.
 
 ```powershell
 .\setup.ps1 -CheckOnly -Port COM7 -GameIp 169.254.49.1
 ```
 
-To start without interactive prompts, pass your own serial port, keys path,
-and IPv4 addresses. When available, setup uses a `prod.keys` in the project
-root and the existing local passphrase file. Otherwise setup asks for the
-keys path and attempts to capture the current session passphrase.
+Setup selects the PC's current LAN IPv4 address for Project Dodo control
+and Pia. It reuses `169.254.49.2` as the Switch loopback alias. If that alias
+is missing, run setup once as administrator to create it automatically.
+The setup log lists the selected addresses. Use `-SwitchIp`, `-GamePrivateIp`,
+and `-ControlIp` to override the defaults.
+
+The loopback alias can also be checked or managed separately.
+
+```powershell
+.\network.cmd Status
+.\network.cmd Add
+.\network.cmd Remove
+```
+
+`Add` and `Remove` require an administrator terminal. Remove the bridge first
+so no bridge socket is still bound to the alias.
+
+Setup uses a `prod.keys` file in the project root when available, otherwise it
+asks for the path. It also uses the existing local passphrase file or tries
+to capture the current session passphrase. To run without prompts, pass the
+path with `-Keys`.
+
+```powershell
+.\setup.ps1 -Keys "C:\path\to\prod.keys"
+```
+
+The following example supplies the network values explicitly.
 
 ```powershell
 .\setup.ps1 -Port COM7 -Keys "C:\path\to\prod.keys" `
     -GameIp 169.254.49.1 -SwitchIp 169.254.49.2 `
-    -GamePrivateIp 192.0.2.10 -ControlIp 192.0.2.10
+    -GamePrivateIp 203.0.113.20 -ControlIp 203.0.113.20
 ```
+
+`203.0.113.20` is documentation-only. Replace it with an IPv4 address assigned
+to the PC when passing these advanced overrides. Most users should let setup
+select the current address automatically.
 
 Use a separate Project Dodo installation running Animal Crossing: New Horizons
 `3.0.3`. Keep game data, build output, saves, and console keys local.
+See [README.md](README.md#console-keys-and-session-secrets) for the
+`prod.keys` boundary and the network trust model.
 
 For a direct bridge launch, open the airport to visitors using local play in Project Dodo. With
 the ESP32-C3 connected over USB and running pokeldn's LDN wireless base firmware,
 capture the LDN passphrase from the local game session.
 
 ```powershell
-.\.venv\Scripts\python.exe .\capture_projectdodo_secret.py
+.\.venv\Scripts\python.exe .\capture_projectdodo_secret.py --log "C:\path\to\nx_play.log"
 ```
 
-Run the bridge with your own values for the serial port, path to `prod.keys`,
-and the IPv4 addresses. The example uses two IPv4 aliases on the Windows
-loopback interface. Assign the aliases to the PC before running the bridge.
-Replace the example LAN address with the PC LAN IPv4 address that Project Dodo
-advertises in Pia station records.
+Without `--log`, the capture tool checks `NX_LOG`, the current directory,
+common launcher paths, and paths near `acnh.exe`. On Windows it falls back to
+scanning the running process only when no log contains a complete
+`SecurityConfig`.
+
+Run the bridge with the serial port, path to `prod.keys`, and the verified
+loopback profile. The profile uses `169.254.49.2` for the Switch node and detects
+the PC's current LAN IPv4 address for Project Dodo control and Pia traffic.
 
 ```powershell
 .\.venv\Scripts\python.exe .\c3_bridge.py --port "COM7" --keys "C:\path\to\prod.keys" `
-    --game-ip "169.254.49.1" --switch-ip "169.254.49.2" `
-    --control-ip "192.0.2.10" --game-private-ip "192.0.2.10"
+    --profile loopback
 ```
 
 Once the bridge reports that the C3 access point is up, use local play at the
 airport on the Switch. Use version 3.0.3 of the game on both sides.
+
+The C3 and LDN stack use `ACCEPT_ALL`, and hardware-decrypted CCMP frames are
+accepted. Any nearby Switch that knows the same session passphrase can appear
+as a station. Use a trusted network and stop the bridge after the visit.

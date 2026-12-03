@@ -10,6 +10,20 @@
 ACNH LDN Bridge 让未改机的正版 Nintendo Switch 通过本地联机访问
 Project Dodo 托管的《集合啦！动物森友会》岛屿
 
+这个桥接只连接附近的本地联机，Switch 必须处在 ESP32-C3 的 Wi-Fi 覆盖范围内
+
+```text
+[正版 Switch]
+      |
+      | LDN 无线信号
+      v
+[运行 pokeldn 固件的 ESP32-C3]
+      |
+      | USB 串口
+      v
+[电脑上的 ACNH LDN Bridge] <-- 本机通信 --> [Project Dodo]
+```
+
 我一直想在岛上集齐六种水果，身边又没人一起玩《动森》，也没预算开 Nintendo Switch Online 会员，就做了这个桥接，试着通过本地联机把缺的水果带回来
 
 把兼容的社区岛屿存档导入 Project Dodo，在 PC 上运行重编译版《集合啦！动物森友会》，打开机场入口并开放本地联机。启动桥接后，未改机的 Switch 就能在机场搜岛、登岛
@@ -38,6 +52,7 @@ LDN 无线基础固件的 ESP32-C3 上建立无线 LDN 网络并广播岛屿信�
 ## 上游依赖
 
 桥接使用了 LDN 实现中的部分内部接口，实测采用下表所列的提交及本地补丁
+启动时，桥接会读取两个子模块的 HEAD；版本不一致时会直接停止，避免在未测试的内部接口上继续运行
 
 | 项目 | 测试提交 | 许可证 | 作用 |
 | --- | --- | --- | --- |
@@ -51,22 +66,45 @@ LDN 无线基础固件的 ESP32-C3 上建立无线 LDN 网络并广播岛屿信�
 - 在 `pokeldn/ldn/userspace_ip.py` 中增加代理 ARP 和对合成 Pia 地址的 UDP 接收支持
 - 在 `vendor/LDN/ldn/__init__.py` 中提供 `POKELDN_LDN_NETWORK_ID` 选项，用来固定无线侧 `169.254.x.0/24` 网段的第三段
 
+这三项修改目前仍保存在本地补丁中，后续最适合的上游方向是把它们提交给 pokeldn，以便跟进 Project Dodo 的本地联机改动
+
 当前 Python 环境还使用了 pokeldn 固定版本运行时要求中的 `trio`、
 `pycryptodome`、`pyserial` 和 `zstandard`
+
+Project Dodo 是独立安装的外部程序，本仓库不包含其源码
+运行时会校验 LDN 游戏 ID 和会话结构，实测源码提交为
+`d614b8d9f9c6a7d6b1ad5a6b074f4a84f285d679`
+[Nycolazs/ProjectDodo](https://github.com/Nycolazs/ProjectDodo)
+
+已验证的 `3.0.3` 会话使用本地通信版本 `34` 和 Pia 报文头版本 `9`
+桥接中的 ACNH Pia 游戏密钥来自该实测会话，既不是 `prod.keys` 文件，也不是 `pia5.ldn_game_key()` 针对版本 `34` 算出的结果
+启动时会拒绝其他本地通信版本，避免后续游戏更新在无提示的情况下接入失败
 
 ## 运行准备
 
 - 通过 USB 数据线连接电脑的 **ESP32-C3 开发板**，已刷入 pokeldn 的 **LDN 无线基础固件**，串口可正常打开
 - 未改机的正版 Switch 和运行 Project Dodo 的电脑，两端均使用目前唯一验证通过的游戏版本 `3.0.3`
 - Project Dodo 中已开放本地联机的机场入口
-- 为 `--switch-ip` 分配的电脑 IPv4 地址（实测使用环回地址别名）
+- 为 Switch 节点分配的电脑 IPv4 地址，`--profile loopback` 默认使用 `169.254.49.2`，`setup.ps1` 可以自动创建该环回别名
 - 用于无线 LDN 认证和加密的本地 `prod.keys` 文件
-- 从 Project Dodo 进程或重定向的标准输出中取得的当前 ACNH LDN 口令
+- 从 Project Dodo 的 `nx_play.log` 读取的当前 ACNH LDN 口令
 
 给 ESP32-C3 接上兼容的 **OLED 屏幕**（如 SSD1306）后，等待连接时会播放 pokeldn 自带的宝可梦精灵球动画，Switch 连上后则显示 `linked` 和收发计数
 [屏幕与接线说明](https://github.com/Decryptu/pokeldn/blob/52e0de4d62795b8608d72de2c8dd91ffe5792e26/docs/hardware_esp32.md#the-screen)
 
 [Windows 配置和启动参数（英文）](SETUP.md)
+
+### 主机密钥与会话凭据
+
+「未改机」描述的是作为访客的正版 Switch
+本项目不附带 `prod.keys`，也不说明如何提取主机密钥，使用者需要自行提供有权使用的密钥文件，并对取得方式负责
+常见环境中的密钥文件来自另行管理的本地密钥提取结果，通常涉及一台已改机主机或已经提取过的游戏环境；作为访客的 Switch 本身不需要改机
+
+桥接会优先从 Project Dodo 的 `nx_play.log` 读取口令，旧版 Windows 内存扫描只作为回退方案
+密钥文件和口令都不是 Project Dodo 的存档文件，也不会随仓库发布
+
+LDN 网络使用 `ACCEPT_ALL`，C3 驱动会接受已经由硬件解密的帧，因此只要附近的 Switch 知道相同会话口令，就可能作为节点出现
+请在可信的家庭网络环境中使用，并在联机结束后停止桥接
 
 `prod.keys`、取得的口令、Project Dodo 游戏数据、原始无线抓包，
 以及包含玩家名称或 MAC 地址的日志都属于本地材料，不得放入发布包、

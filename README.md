@@ -13,6 +13,22 @@
 ACNH LDN Bridge lets an unmodified Nintendo Switch visit an
 *Animal Crossing: New Horizons* island hosted in Project Dodo via Local Play.
 
+This is a nearby Local Play bridge. The Switch must remain within Wi-Fi range
+of the ESP32-C3. Internet sessions, Nintendo Switch Online, and remote play are
+outside this project's scope.
+
+```text
+[retail Switch]
+      |
+      | LDN Wi-Fi
+      v
+[ESP32-C3 running pokeldn firmware]
+      |
+      | USB serial
+      v
+[ACNH LDN Bridge on PC] <-- localhost --> [Project Dodo]
+```
+
 I built this bridge to collect all six fruits on my island. I didn't have
 anyone to trade with or the budget for a Nintendo Switch Online membership,
 so I wanted a way to bring the missing fruit home through Local Play.
@@ -54,7 +70,8 @@ or local-play credentials.
 
 The tested tree uses the following upstream revisions. The bridge imports
 private parts of the LDN stack, so these revisions and patches are part of the
-supported configuration.
+supported configuration. At startup, the bridge reads both submodule HEADs and
+stops on a mismatch instead of running against an untested internal API.
 
 | Project | Tested revision | License | Role |
 | --- | --- | --- | --- |
@@ -72,8 +89,23 @@ pokeldn submodule.
 - `vendor/LDN/ldn/__init__.py` lets you fix the third octet of the wireless
   `169.254.x.0/24` subnet with the optional `POKELDN_LDN_NETWORK_ID` setting.
 
+These changes currently live in the local patch. Moving the three changes
+upstream remains the cleanest way to follow future pokeldn and Project Dodo
+Local Play work.
+
 The active Python environment also uses `trio`, `pycryptodome`, `pyserial`, and
 `zstandard` from pokeldn's pinned runtime requirements.
+
+Project Dodo is an external application and is not vendored here. Runtime
+validation checks its LDN game ID and session shape. The verified source
+revision is `d614b8d9f9c6a7d6b1ad5a6b074f4a84f285d679` in
+[Nycolazs/ProjectDodo](https://github.com/Nycolazs/ProjectDodo).
+
+The verified `3.0.3` session uses local communication version `34` and Pia
+packet header version `9`. The bridge's fixed ACNH Pia game key was observed in
+that session. It is neither a `prod.keys` file nor a value produced by
+`pia5.ldn_game_key()` for version 34. Startup rejects a different local
+communication version so a future game update cannot fail silently.
 
 ## Preparing to run the bridge
 
@@ -86,11 +118,10 @@ The tested setup requires:
 - A PC running Project Dodo with local play enabled and the airport open.
 - pokeldn's ESP32 **LDN wireless base firmware** installed on the ESP32-C3.
 - A working serial connection between the PC and the ESP32-C3.
-- An IPv4 address assigned to the PC for `--switch-ip`. The tested setup
-  uses a loopback alias.
+- An IPv4 address assigned to the PC for the Switch node. `--profile loopback`
+  uses `169.254.49.2`, which `setup.ps1` can add automatically.
 - A locally supplied `prod.keys` file for wireless LDN authentication and encryption.
-- The current ACNH LDN passphrase extracted from the local Project Dodo process
-  or its redirected stdout.
+- The current ACNH LDN passphrase read from Project Dodo's `nx_play.log`.
 
 **Optional OLED display.** With a compatible display such as an SSD1306
 connected to the ESP32-C3, pokeldn plays its built-in Pokémon-themed
@@ -99,6 +130,25 @@ connects, the screen shows `linked` and the receive and transmit counters.
 [Display and wiring guide](https://github.com/Decryptu/pokeldn/blob/52e0de4d62795b8608d72de2c8dd91ffe5792e26/docs/hardware_esp32.md#the-screen)
 
 [Windows setup and launch arguments](SETUP.md)
+
+### Console keys and session secrets
+
+“Unmodified” describes the visitor Switch. This project does not provide, ship,
+or explain how to extract `prod.keys`. Users must supply a key file they are
+entitled to use and are responsible for how it was obtained. In common setups
+the file comes from a separately managed local key dump, which generally
+involves a modified console or an already extracted game environment. The
+visitor console itself does not need to be modified.
+
+The bridge reads the passphrase from Project Dodo's `nx_play.log` first. The
+older Windows memory scan remains available as a fallback. Neither the key file
+nor the passphrase is a Project Dodo save file, and neither is included in this
+repository.
+
+The LDN network uses `ACCEPT_ALL`, and the C3 driver is configured to accept
+frames already decrypted by its hardware. A nearby Switch that knows the same
+session passphrase can therefore appear as a station. Run the bridge in a
+trusted home network environment and stop it when the visit ends.
 
 The `prod.keys` file, captured passphrase, Project Dodo game data, raw radio
 traces, and logs containing player names or MAC addresses are local material.
