@@ -1,0 +1,9 @@
+[submodule "ProjectDodo"]
+	path = ProjectDodo
+	url = https://github.com/Nycolazs/ProjectDodo.git
+[submodule "pokeldn"]
+	path = pokeldn
+	url = https://github.com/Decryptu/pokeldn.git
+[submodule "ldn-bridge"]
+	path = ldn-bridge
+	url = https://github.com/pythagoras88/ldn-bridge.git

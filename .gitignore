@@ -1,0 +1,36 @@
+# Python environments, bytecode, and package output
+/.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+/build/
+/dist/
+
+# Local game inputs, builds, and saves
+/private/
+/game/
+/game-data/
+/user/
+*.nca
+*.nsp
+*.nsz
+*.xci
+*.xcz
+
+# Local credentials and diagnostics
+/.env
+/.env.*
+*.keys
+/.acnh_ldn_passphrase.hex
+/logs/
+*.log
+*.trace
+*.pcap
+*.pcapng
+
+# Local IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

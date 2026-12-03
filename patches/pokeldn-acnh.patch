@@ -1,0 +1,104 @@
+diff --git a/pokeldn/ldn/esp32_wlan.py b/pokeldn/ldn/esp32_wlan.py
+index 7bc2ec8..fe18fc0 100644
+--- a/pokeldn/ldn/esp32_wlan.py
++++ b/pokeldn/ldn/esp32_wlan.py
+@@ -434,7 +434,8 @@ class EspFactory:
+     @contextlib.asynccontextmanager
+     async def create_ap(self, phyname: str, ifname: str, ssid: str, channel: int,
+                         key: bytes | None, max_stations: int):
+-        self._ap_address = _random_mac()
++        configured = os.environ.get("POKELDN_ESP32_AP_MAC")
++        self._ap_address = wlan.MACAddress(configured) if configured else _random_mac()
+         access_point = EspAccessPoint(self, self._ap_address, ssid, channel, key, max_stations)
+         pokeldn.ldn.show_link("waiting")
+         async with access_point.create():
+diff --git a/pokeldn/ldn/userspace_ip.py b/pokeldn/ldn/userspace_ip.py
+index 9bea0ec..f339132 100644
+--- a/pokeldn/ldn/userspace_ip.py
++++ b/pokeldn/ldn/userspace_ip.py
+@@ -210,6 +210,10 @@ class Stack:
+         self.mac = _mac(mac)
+         self.ip: str | None = None
+         self.broadcast: str | None = None
++        # A bridge may sit between Pia and the radio. Switch Pia can address a
++        # synthetic IPv4 range that is not an address of the radio interface.
++        self.proxy_arp = False
++        self.accept_unaddressed_udp = False
+         self.neighbors: dict[str, bytes] = {}
+         self.learned: dict[str, bytes] = {}
+         self._transmit = transmit
+@@ -295,11 +299,19 @@ class Stack:
+         if self.send_ip(PROTO_UDP, dst_ip, udp_segment(self.ip, dst_ip, src_port, dst_port, payload)):
+             self.counters["udp_out"] += 1
+ 
+-    def _send_arp(self, op: int, eth_target: bytes, hw_target: bytes, ip_target: str) -> None:
++    def _send_arp(
++        self,
++        op: int,
++        eth_target: bytes,
++        hw_target: bytes,
++        ip_target: str,
++        sender_ip: str | None = None,
++    ) -> None:
+         if self.ip is None:
+             return
+         arp = struct.pack("!HHBBH6s4s6s4s", 1, ETH_P_IP, 6, 4, op, self.mac,
+-                          socket.inet_aton(self.ip), hw_target, socket.inet_aton(ip_target))
++                          socket.inet_aton(sender_ip or self.ip), hw_target,
++                          socket.inet_aton(ip_target))
+         self._transmit(eth_target + self.mac + struct.pack("!H", ETH_P_ARP) + arp)
+ 
+     def deliver(self, frame: bytes) -> None:
+@@ -321,9 +333,21 @@ class Stack:
+         sender = socket.inet_ntoa(sender_ip)
+         if sender != "0.0.0.0":
+             self.learned[sender] = sender_mac
+-        if op == 1 and self.ip is not None and socket.inet_ntoa(target_ip) == self.ip:
+-            self._send_arp(2, sender_mac, sender_mac, sender)
+-            self.counters["arp_replies"] += 1
++        if op == 1 and self.ip is not None:
++            requested = socket.inet_ntoa(target_ip)
++            local = requested == self.ip
++            proxy = self.proxy_arp and sender in (self.neighbors | self.learned)
++            if local or proxy:
++                # Proxy replies must claim the queried address so the Switch
++                # caches this interface's MAC for the synthetic Pia address.
++                self._send_arp(
++                    2,
++                    sender_mac,
++                    sender_mac,
++                    sender,
++                    sender_ip=self.ip if local else requested,
++                )
++                self.counters["arp_replies"] += 1
+ 
+     def _on_ip(self, frame: bytes) -> None:
+         ip = frame[14:]
+@@ -348,7 +372,8 @@ class Stack:
+             sock._push(frame)
+         dst = socket.inet_ntoa(ip[16:20])
+         if self.ip is not None and dst not in (self.ip, self.broadcast, "255.255.255.255") \
+-                and not dst.endswith(".255"):
++                and not dst.endswith(".255") \
++                and not (self.accept_unaddressed_udp and ip[9] == PROTO_UDP):
+             return
+         if ip[9] != PROTO_UDP:
+             with self._lock:
+diff --git a/vendor/LDN/ldn/__init__.py b/vendor/LDN/ldn/__init__.py
+index 3d42b33..63bd0b3 100644
+--- a/vendor/LDN/ldn/__init__.py
++++ b/vendor/LDN/ldn/__init__.py
+@@ -1522,7 +1522,12 @@ class APNetwork:
+         self._platform = param.platform
+         
+         self._advert_nonce = random.randint(0, 0xFFFFFFFF)
+-        self._network_id = random.randint(1, 127)
++        fixed_network_id = int(os.environ.get("POKELDN_LDN_NETWORK_ID", "0"))
++        self._network_id = (
++            fixed_network_id
++            if 1 <= fixed_network_id <= 127
++            else random.randint(1, 127)
++        )
+         
+         participant = ParticipantInfo()
+         participant.ip_address = f"169.254.{self._network_id}.1"
