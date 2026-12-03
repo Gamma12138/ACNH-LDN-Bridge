@@ -1,6 +1,3 @@
-[submodule "ProjectDodo"]
-	path = ProjectDodo
-	url = https://github.com/Nycolazs/ProjectDodo.git
 [submodule "pokeldn"]
 	path = pokeldn
 	url = https://github.com/Decryptu/pokeldn.git

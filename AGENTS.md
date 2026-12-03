@@ -12,7 +12,10 @@ The supported session has Project Dodo as host and the Switch as visitor. Both g
 - [SETUP.md](SETUP.md) documents Windows setup and the launch arguments. [setup.cmd](setup.cmd) is the interactive wrapper for [setup.ps1](setup.ps1).
 - [c3_bridge.py](c3_bridge.py) is the bridge entry point. It discovers an open Project Dodo session through `ldn_mitm`, advertises it over ESP32-C3 with pokeldn's LDN radio firmware, and relays Pia game traffic.
 - [check_esp32.py](check_esp32.py) confirms the board target and radio firmware through a serial handshake. [check_pc_island.py](check_pc_island.py) checks that an Animal Crossing session answers a local-play search. [capture_projectdodo_secret.py](capture_projectdodo_secret.py) retrieves the local session passphrase for the bridge.
-- [ProjectDodo](ProjectDodo), [pokeldn](pokeldn), and [ldn-bridge](ldn-bridge) are pinned Git submodules. Setup applies [the pokeldn patch](patches/pokeldn-acnh.patch) to the pinned source. Keep project-specific changes to pokeldn reproducible through that patch.
+- [pokeldn](pokeldn) and [ldn-bridge](ldn-bridge) are pinned Git submodules. Setup applies [the pokeldn patch](patches/pokeldn-acnh.patch) to the pinned source. Keep project-specific changes to pokeldn reproducible through that patch.
+
+Project Dodo is a separately installed application. For tasks that require inspecting its source, choose whichever access fits the task, such as the GitHub CLI (`gh`), an existing local checkout, or a temporary clone. Use the tested upstream commit `d614b8d9f9c6a7d6b1ad5a6b074f4a84f285d679` when reproducing behavior.
+[Project Dodo source](https://github.com/Nycolazs/ProjectDodo)
 
 ## Running the bridge on Windows
 

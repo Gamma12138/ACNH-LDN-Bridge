@@ -22,9 +22,8 @@ By default setup checks USB serial ports and searches for the island at
 .\setup.ps1 -Port COM7 -GameIp 169.254.49.1
 ```
 
-If you need to build Project Dodo, use its Windows build instructions and supply
-your own prepared Animal Crossing: New Horizons 3.0.3 game folder. Keep game
-data, build output, saves, and console keys local.
+Use a separate Project Dodo installation running Animal Crossing: New Horizons
+`3.0.3`. Keep game data, build output, saves, and console keys local.
 
 For testing, open the airport to visitors using local play in Project Dodo. With
 the ESP32-C3 connected over USB and running pokeldn's LDN wireless base firmware,
