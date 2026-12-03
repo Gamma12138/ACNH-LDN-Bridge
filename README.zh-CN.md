@@ -89,7 +89,7 @@ Project Dodo 是独立安装的外部程序，本仓库不包含其源码
 - Project Dodo 中已开放本地联机的机场入口
 - 为 Switch 节点分配的电脑 IPv4 地址，`--profile loopback` 默认使用 `169.254.49.2`，`setup.ps1` 可以自动创建该环回别名
 - 用于无线 LDN 认证和加密的本地 `prod.keys` 文件
-- 从 Project Dodo 的 `nx_play.log` 读取的当前 ACNH LDN 口令
+- 从 Project Dodo 的 `nx_play.log` 抓取、保存在 `.acnh_ldn_passphrase.hex` 的当前 ACNH LDN 口令
 
 给 ESP32-C3 接上兼容的 **OLED 屏幕**（如 SSD1306）后，等待连接时会播放 pokeldn 自带的宝可梦精灵球动画，Switch 连上后则显示 `linked` 和收发计数
 [屏幕与接线说明](https://github.com/Decryptu/pokeldn/blob/52e0de4d62795b8608d72de2c8dd91ffe5792e26/docs/hardware_esp32.md#the-screen)
@@ -102,7 +102,7 @@ Project Dodo 是独立安装的外部程序，本仓库不包含其源码
 本项目不附带 `prod.keys`，也不说明如何提取主机密钥，使用者需要自行提供有权使用的密钥文件，并对取得方式负责
 常见环境中的密钥文件来自另行管理的本地密钥提取结果，通常涉及一台已改机主机或已经提取过的游戏环境；作为访客的 Switch 本身不需要改机
 
-桥接会优先从 Project Dodo 的 `nx_play.log` 读取口令，旧版 Windows 内存扫描只作为回退方案
+口令由 `python -m acnh_bridge.capture` 抓取：优先读 Project Dodo 的 `nx_play.log`，旧版 Windows 内存扫描只作为回退方案。桥接本身只读保存下来的 `.acnh_ldn_passphrase.hex`，setup 默认复用该文件，需要重新抓取时加 `-RefreshPassphrase`
 密钥文件和口令都不是 Project Dodo 的存档文件，也不会随仓库发布
 
 LDN 网络使用 `ACCEPT_ALL`，C3 驱动会接受已经由硬件解密的帧，因此只要附近的 Switch 知道相同会话口令，就可能作为节点出现

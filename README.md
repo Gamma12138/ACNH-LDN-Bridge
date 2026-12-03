@@ -124,7 +124,8 @@ The tested setup requires:
 - An IPv4 address assigned to the PC for the Switch node. `--profile loopback`
   uses `169.254.49.2`, which `setup.ps1` can add automatically.
 - A locally supplied `prod.keys` file for wireless LDN authentication and encryption.
-- The current ACNH LDN passphrase read from Project Dodo's `nx_play.log`.
+- The current ACNH LDN passphrase, captured from Project Dodo's `nx_play.log`
+  and kept in `.acnh_ldn_passphrase.hex`.
 
 **Optional OLED display.** With a compatible display such as an SSD1306
 connected to the ESP32-C3, pokeldn plays its built-in Pokémon-themed
@@ -143,8 +144,10 @@ the file comes from a separately managed local key dump, which generally
 involves a modified console or an already extracted game environment. The
 visitor console itself does not need to be modified.
 
-The bridge reads the passphrase from Project Dodo's `nx_play.log` first. The
-older Windows memory scan remains available as a fallback. Neither the key file
+`python -m acnh_bridge.capture` reads the passphrase from Project Dodo's
+`nx_play.log` first; the older Windows memory scan remains available as a
+fallback. The bridge itself only reads the saved `.acnh_ldn_passphrase.hex`, and
+setup reuses that file unless you pass `-RefreshPassphrase`. Neither the key file
 nor the passphrase is a Project Dodo save file, and neither is included in this
 repository.
 
