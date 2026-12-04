@@ -38,6 +38,14 @@ python -m venv .venv
 `requirements.txt`. The last command installs this checkout so `python -m acnh_bridge`
 and the `acnh-ldn-*` console scripts work from any directory, as they do under uv.
 
+Both requirement files are generated from `uv.lock`, not edited by hand. After a
+dependency change:
+
+```powershell
+uv export --no-dev --no-hashes --no-emit-project -o requirements.txt
+uv export --only-dev --no-hashes --no-emit-project -o requirements-dev.txt
+```
+
 ## Checking changes
 
 The project uses the astral-sh toolchain: `uv` for the environment, `ruff` for
