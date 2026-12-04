@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -88,6 +89,28 @@ class ControlTargetTests(unittest.TestCase):
         bridge = Bridge(make_options(), b"\0" * 16)
 
         self.assertEqual(bridge._control_targets(), ["127.0.0.1"])
+
+
+class WaitForSessionTests(unittest.TestCase):
+    @mock.patch("acnh_bridge.bridge.log")
+    def test_a_stop_request_ends_the_wait(self, _log: mock.Mock) -> None:
+        bridge = Bridge(make_options(), b"\0" * 16)
+        with tempfile.TemporaryDirectory() as directory:
+            bridge.stop_request = Path(directory) / "stop.request"
+            bridge.stop_request.write_text("", encoding="utf-8")
+
+            self.assertIsNone(trio.run(bridge._wait_for_session))
+
+    @mock.patch("acnh_bridge.bridge.log")
+    def test_the_next_session_ends_the_wait(self, _log: mock.Mock) -> None:
+        bridge = Bridge(make_options(), b"\0" * 16)
+        with tempfile.TemporaryDirectory() as directory:
+            bridge.stop_request = Path(directory) / "stop.request"
+            scan = mock.AsyncMock(side_effect=[None, "session"])
+            with mock.patch.object(bridge, "_scan_game", scan):
+                self.assertEqual(trio.run(bridge._wait_for_session), "session")
+
+        self.assertEqual(scan.await_count, 2)
 
 
 if __name__ == "__main__":

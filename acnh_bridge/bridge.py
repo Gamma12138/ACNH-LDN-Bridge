@@ -19,6 +19,7 @@ from .constants import (
     MIN_CHANNEL,
     SESSION_POLL_TIMEOUT_SECONDS,
     SESSION_SCAN_TIMEOUT_SECONDS,
+    SESSION_WAIT_INTERVAL_SECONDS,
     STATUS_LOG_INTERVAL_SECONDS,
     TX_LOG_LIMIT,
 )
@@ -97,6 +98,8 @@ class Bridge:
         self.compressed_logged = False
         self.failed_stations: set[str] = set()
         self.logged_errors: set[str] = set()
+        self.session_lost = False
+        self._trace_started = False
         self._ldn: Any = None
 
     def _log_once(self, key: str, message: str) -> None:
@@ -115,12 +118,38 @@ class Bridge:
         if missing:
             raise SystemExit("prod.keys is missing: " + ", ".join(missing))
 
-        log("Reading Project Dodo's local-play session...")
-        info = await self._read_session()
-        if info is None:
-            raise SystemExit(
-                "Project Dodo is not hosting local play. Open the airport gate, then run again."
+        first = True
+        while True:
+            if first:
+                log("Reading Project Dodo's local-play session...")
+                info = await self._read_session()
+                if info is None:
+                    raise SystemExit(
+                        "Project Dodo is not hosting local play. "
+                        "Open the airport gate, then run again."
+                    )
+                first = False
+            else:
+                log("Waiting for Project Dodo to open local play again...")
+                info = await self._wait_for_session()
+                if info is None:
+                    log("Stop requested while waiting.")
+                    return
+
+            self._check_session(info)
+            param = self._network_param(info, keys, self.passphrase)
+            log(
+                f"Starting C3 LDN access point on channel {param.channel}, "
+                f"session {param.ssid.decode(errors='replace')}"
             )
+            self.session_lost = False
+            async with ldn.create_network(param) as ap:
+                self.ap = ap
+                outcome = await self._serve(ap, param, info)
+            if outcome == "stop":
+                return
+
+    def _check_session(self, info: Any) -> None:
         if info.local_communication_id != ACNH_LOCAL_COMMUNICATION_ID:
             raise SystemExit(
                 f"Project Dodo answered for the wrong game: 0x{info.local_communication_id:016x}"
@@ -137,14 +166,16 @@ class Bridge:
             )
         log(f"Project Dodo local communication version: {host.local_communication_version}")
 
-        param = self._network_param(info, keys, self.passphrase)
-        log(
-            f"Starting C3 LDN access point on channel {param.channel}, "
-            f"session {param.ssid.decode(errors='replace')}"
-        )
-        async with ldn.create_network(param) as ap:
-            self.ap = ap
-            await self._serve(ap, param, info)
+    async def _wait_for_session(self) -> Any:
+        """Poll until Project Dodo hosts again, or the stop request arrives."""
+        import trio
+
+        while not self.stop_request.is_file():
+            info = await self._scan_game()
+            if info is not None:
+                return info
+            await trio.sleep(SESSION_WAIT_INTERVAL_SECONDS)
+        return None
 
     async def _read_session(self) -> Any:
         """Read the initial session, turning a dead endpoint into a clear error."""
@@ -197,7 +228,8 @@ class Bridge:
         param.accept_decrypted_ccmp = True
         return param
 
-    async def _serve(self, ap: Any, param: Any, info: Any) -> None:
+    async def _serve(self, ap: Any, param: Any, info: Any) -> str:
+        """Run one access point until the stop request or the session goes away."""
         import trio
         from pokeldn.ldn import userspace_ip
 
@@ -205,6 +237,7 @@ class Bridge:
         stack = userspace_ip.lookup(param.ifname_tap)
         if stack is None:
             raise RuntimeError("pokeldn did not create the userspace LDN stack")
+        self.links.clear()
 
         # Keep the real LDN addresses on the radio. The Switch assigns the host and
         # itself link-local addresses (for example 169.254.53.1 and .2). Project Dodo
@@ -242,13 +275,14 @@ class Bridge:
             async with trio.open_nursery() as nursery:
                 nursery.start_soon(self._watch_stop, nursery.cancel_scope)
                 nursery.start_soon(self._events, nursery)
-                nursery.start_soon(self._watch_game)
+                nursery.start_soon(self._watch_game, nursery.cancel_scope)
                 nursery.start_soon(self._switch_to_game)
                 nursery.start_soon(self._game_to_switch)
         finally:
             self.pc_udp.close()
             self.ldn_udp.close()
             tracer.close()
+        return "stop" if self.stop_request.is_file() else "session-lost"
 
     def _install_register_hook(self, ap: Any, stack: Any) -> None:
         """Teach the userspace stack about each station as it registers."""
@@ -272,7 +306,10 @@ class Bridge:
         trace_path = REPO_ROOT / "logs" / "c3-acnh.trace"
         trace_path.parent.mkdir(exist_ok=True)
         # One trace per run: appending sessions together grows logs/ without bound.
-        trace_path.unlink(missing_ok=True)
+        # Rebuilding the access point for a new session keeps the same file.
+        if not self._trace_started:
+            trace_path.unlink(missing_ok=True)
+            self._trace_started = True
         tracer = ldntrace.Tracer(trace_path, log=log)
         ldntrace.attach(ap, tracer, log=log)
         return tracer
@@ -455,7 +492,7 @@ class Bridge:
         self.logged_errors.discard("scan")
         return current
 
-    async def _watch_game(self) -> None:
+    async def _watch_game(self, cancel_scope: trio.CancelScope) -> None:
         import trio
         from ldn_bridge.hosting import HostTracker
 
@@ -463,13 +500,18 @@ class Bridge:
         tracker = HostTracker(misses_allowed=3)
         while True:
             current = await self._scan_game()
-            if tracker.update(current) and tracker.session is not None:
+            changed = tracker.update(current)
+            if changed and tracker.session is None:
+                log("Project Dodo closed the local-play session; stopping the access point.")
+                self.session_lost = True
+                cancel_scope.cancel()
+                return
+            if changed and tracker.session is not None:
                 session = tracker.session
                 if bytes(session.session_id)[:16] != bytes(self.ap.info().ssid)[:16]:
-                    log(
-                        "Project Dodo opened a different session. Stop this "
-                        "bridge and start it again."
-                    )
+                    log("Project Dodo opened a different session; restarting the access point.")
+                    self.session_lost = True
+                    cancel_scope.cancel()
                     return
                 self.ap.info().scene_id = session.scene_id
                 self.ap.info().max_participants = session.max_participants
