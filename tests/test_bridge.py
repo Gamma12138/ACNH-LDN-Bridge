@@ -164,6 +164,45 @@ class AcceptPolicyTests(unittest.TestCase):
         _log.assert_not_called()
 
     @mock.patch("acnh_bridge.bridge.log")
+    def test_a_republish_while_the_gate_is_closed_keeps_the_refusal(self, _log: mock.Mock) -> None:
+        bridge = self.make_bridge()
+        bridge.ap.info.return_value.ssid = b"\0" * 16
+        bridge._accept_policy = 0
+
+        def info(policy: int, advertise: bytes) -> mock.Mock:
+            return mock.Mock(
+                advertise_data=advertise,
+                scene_id=0,
+                session_id=b"\0" * 16,
+                node_count_max=8,
+                station_accept_policy=policy,
+                nodes=[mock.Mock(user_name=b"host", local_communication_version=34)],
+            )
+
+        first = info(0, b"\x01")
+        last = info(1, b"\x02")
+        scans = iter([first, info(1, b"\x01"), last, last])
+
+        async def run() -> None:
+            with trio.CancelScope() as scope:
+
+                async def scan() -> mock.Mock:
+                    try:
+                        return next(scans)
+                    except StopIteration:
+                        scope.cancel()
+                        return last
+
+                bridge._scan_game = scan
+                await bridge._watch_game(scope, first)
+
+        trio.run(run)
+
+        bridge.ap.set_accept_policy.assert_called_once_with(1)
+        self.assertEqual(bridge._accept_policy, 1)
+        bridge.ap.set_application_data.assert_any_call(b"\x02")
+
+    @mock.patch("acnh_bridge.bridge.log")
     def test_publishing_a_session_keeps_the_gate_policy(self, _log: mock.Mock) -> None:
         bridge = self.make_bridge()
         bridge._accept_policy = 1
