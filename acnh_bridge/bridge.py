@@ -12,8 +12,11 @@ from .console import log
 from .constants import (
     ACNH_LOCAL_COMMUNICATION_ID,
     ACNH_LOCAL_COMMUNICATION_VERSION,
+    DEFAULT_CHANNEL,
     FIRST_TRAFFIC_LOG_LIMIT,
+    MAX_CHANNEL,
     MAX_PARTICIPANTS,
+    MIN_CHANNEL,
     SESSION_POLL_TIMEOUT_SECONDS,
     SESSION_SCAN_TIMEOUT_SECONDS,
     STATUS_LOG_INTERVAL_SECONDS,
@@ -29,7 +32,12 @@ if TYPE_CHECKING:
 
     from .config import BridgeOptions
 
-VALID_CHANNELS = (1, 6, 11, 36, 40, 44, 48)
+
+def select_channel(reported: int) -> int:
+    """Keep the AP on a channel the ESP32 firmware accepts (2.4 GHz only)."""
+    if MIN_CHANNEL <= reported <= MAX_CHANNEL:
+        return reported
+    return DEFAULT_CHANNEL
 
 
 class RadioLog:
@@ -175,7 +183,7 @@ class Bridge:
         param.version = 4
         param.protocol = 1
         param.security_mode = info.security_mode
-        param.channel = info.channel if info.channel in VALID_CHANNELS else 6
+        param.channel = select_channel(info.channel)
         param.application_data = info.advertise_data
         param.max_participants = min(MAX_PARTICIPANTS, max(2, info.node_count_max))
         param.password = passphrase
@@ -269,18 +277,37 @@ class Bridge:
         ldntrace.attach(ap, tracer, log=log)
         return tracer
 
-    async def _hold_station_from(self, ip: str, port: int, node: Any) -> None:
+    def _control_targets(self) -> list[str]:
+        """Project Dodo listens on the control address, or only on the game address."""
+        options = self.options
+        targets = [options.control_ip]
+        if options.game_ip not in targets:
+            targets.append(options.game_ip)
+        return targets
+
+    async def _hold_station_from(self, node: Any) -> None:
         """Hold the control TCP open with the address Project Dodo should keep as its host IP."""
         import trio
         from ldn_bridge import mitm_proto as mp
 
-        with trio.socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-            await sock.bind((self.options.control_ip, 0))
-            await sock.connect((ip, port))
-            async with trio.SocketStream(sock) as stream:
-                await stream.send_all(mp.encode_packet(mp.PacketType.CONNECT, node.pack()))
-                while await stream.receive_some(8192):
-                    pass
+        options = self.options
+        for target in self._control_targets():
+            with trio.socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                await sock.bind((options.control_ip, 0))
+                try:
+                    await sock.connect((target, options.mitm_port))
+                except OSError as error:
+                    log(f"Project Dodo is not answering {target}: {error}")
+                    continue
+                async with trio.SocketStream(sock) as stream:
+                    await stream.send_all(mp.encode_packet(mp.PacketType.CONNECT, node.pack()))
+                    while await stream.receive_some(8192):
+                        pass
+                return
+        log(
+            "Project Dodo accepted no control link on the control or game address; "
+            "start it with local play open and check --game-ip."
+        )
 
     async def _hold_station(self, index: int, participant: Any) -> None:
         import trio
@@ -297,7 +324,7 @@ class Bridge:
                 f"({participant.mac_address})..."
             )
             try:
-                await self._hold_station_from(options.control_ip, options.mitm_port, node)
+                await self._hold_station_from(node)
             except (OSError, trio.BrokenResourceError) as error:
                 log(f"Project Dodo closed the switch control link: {error}")
             if not scope.cancelled_caught:

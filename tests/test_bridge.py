@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import trio
 
 import support  # noqa: F401  (sets up sys.path for the vendored modules)
-from acnh_bridge.bridge import Bridge
+from acnh_bridge.bridge import Bridge, select_channel
 from acnh_bridge.config import BridgeOptions
 
 
@@ -64,6 +64,30 @@ class ScanResilienceTests(unittest.TestCase):
             trio.run(bridge._read_session)
 
         self.assertIn("Could not reach Project Dodo", str(caught.exception))
+
+
+class ChannelSelectionTests(unittest.TestCase):
+    def test_two_ghz_channels_are_kept(self) -> None:
+        for channel in (1, 6, 11, 13):
+            self.assertEqual(select_channel(channel), channel)
+
+    def test_five_ghz_and_out_of_range_channels_fall_back(self) -> None:
+        for channel in (0, 14, 36, 40, 44, 48, 149):
+            self.assertEqual(select_channel(channel), 6)
+
+
+class ControlTargetTests(unittest.TestCase):
+    def test_the_control_address_is_tried_first_then_the_game_address(self) -> None:
+        options = make_options()
+        options.control_ip = "192.168.1.20"
+        bridge = Bridge(options, b"\0" * 16)
+
+        self.assertEqual(bridge._control_targets(), ["192.168.1.20", "127.0.0.1"])
+
+    def test_one_target_when_both_addresses_are_the_same(self) -> None:
+        bridge = Bridge(make_options(), b"\0" * 16)
+
+        self.assertEqual(bridge._control_targets(), ["127.0.0.1"])
 
 
 if __name__ == "__main__":
