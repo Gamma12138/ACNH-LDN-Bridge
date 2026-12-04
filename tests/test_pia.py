@@ -204,6 +204,26 @@ class PiaAddressRewriterTests(unittest.TestCase):
 
 
 class StationLocationBoundTests(unittest.TestCase):
+    def test_a_station_location_cannot_reach_past_its_own_size(self) -> None:
+        import socket
+        import struct
+
+        rewriter = make_rewriter()
+        old = socket.inet_aton(GAME_PRIVATE_IP)
+        new = socket.inet_aton(NATIVE_HOST_IP)
+        data = bytearray(48)
+        data[0] = 1  # a station message that carries a location
+        data[15] = 0  # no extra protocols after the header
+        struct.pack_into(">H", data, 16, 2)  # the location is only the two size bytes
+        data[18] = 6  # the location claims a public address...
+        data[19] = 6
+        data[20:24] = old  # ...but this is the next field of the message
+
+        changed = rewriter._rewrite_station_payload(data, 0, len(data), old, new)
+
+        self.assertEqual(changed, 0)
+        self.assertEqual(bytes(data[20:24]), old)
+
     def _location(self) -> tuple[bytearray, bytes, bytes]:
         import socket
         import struct

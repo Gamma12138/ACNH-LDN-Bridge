@@ -229,7 +229,13 @@ class PiaAddressRewriter:
         location_offset = size_offset + 2
         if location_offset + location_size > end:
             return 0
-        return _rewrite_station_location(data, location_offset, old_address, new_address, bound=end)
+        return _rewrite_station_location(
+            data,
+            location_offset,
+            old_address,
+            new_address,
+            bound=location_offset + location_size,
+        )
 
     def _rewrite_mesh_payload(
         self,
