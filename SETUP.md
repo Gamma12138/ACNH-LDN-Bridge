@@ -147,6 +147,7 @@ uv run python -m acnh_bridge --port "COM7" --keys "C:\path\to\prod.keys" `
 Once the bridge reports that the C3 access point is up, use local play at the
 airport on the Switch. Use version 3.0.3 of the game on both sides.
 
-The C3 and LDN stack use `ACCEPT_ALL`, and hardware-decrypted CCMP frames are
-accepted. Any nearby Switch that knows the same session passphrase can appear
-as a station. Use a trusted network and stop the bridge after the visit.
+While the gate is open the C3 and LDN stack accept every joiner (`ACCEPT_ALL`),
+and hardware-decrypted CCMP frames are accepted. Any nearby Switch that knows the
+same session passphrase can appear as a station; a closed gate refuses new ones.
+Use a trusted network and stop the bridge after the visit.

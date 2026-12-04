@@ -59,6 +59,11 @@ pokeldn's LDN wireless base firmware. The bridge relays game UDP traffic in
 both directions and rewrites addresses as needed in Pia packets sent from
 Project Dodo to the Switch.
 
+The bridge follows that session: when local play ends it takes the access point
+down instead of advertising a stale island, and it rebuilds the access point when
+the island comes back. Closing the airport gate while someone is visiting keeps
+that visitor connected and refuses new arrivals.
+
 This project is specifically for the Nintendo Switch release of
 *Animal Crossing: New Horizons*. It is not a general-purpose emulator network
 adapter and does not provide the game, the recompiled executable, console keys,
@@ -156,9 +161,10 @@ setup reuses that file unless you pass `-RefreshPassphrase`. Neither the key fil
 nor the passphrase is a Project Dodo save file, and neither is included in this
 repository.
 
-The LDN network uses `ACCEPT_ALL`, and the C3 driver is configured to accept
-frames already decrypted by its hardware. A nearby Switch that knows the same
-session passphrase can therefore appear as a station. Run the bridge in a
+While the gate is open the LDN network accepts any joiner (`ACCEPT_ALL`), and the
+C3 driver is configured to accept frames already decrypted by its hardware. A
+nearby Switch that knows the same session passphrase can therefore appear as a
+station; once the gate closes, new joiners are refused. Run the bridge in a
 trusted home network environment and stop it when the visit ends.
 
 The `prod.keys` file, captured passphrase, Project Dodo game data, raw radio

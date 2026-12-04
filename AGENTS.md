@@ -61,7 +61,7 @@ The island check defaults to `127.0.0.1`. Pass `--host` if the game is reachable
 Launch `python -m acnh_bridge` with the detected serial port and the user's local `prod.keys` path. Use [SETUP.md](SETUP.md) to construct the command from the current machine's values.
 
 - `--profile loopback` is the verified default. It uses `127.0.0.1` for Project Dodo, `169.254.49.2` for the Switch node, and the detected PC LAN address for control and Pia.
-- `--profile lan` uses the detected PC LAN address for the Switch node. It remains an advanced, unverified configuration.
+- `--profile lan` needs an explicit `--switch-ip`: the detected PC LAN address is the one Project Dodo already uses, so the defaults are rejected. It remains an advanced, unverified configuration.
 - `--game-ip`, `--control-ip`, `--game-private-ip`, and `--switch-ip` are advanced overrides for the profile defaults.
 - `--mitm-port` defaults to `11452` for discovery and control. `--pia-port` defaults to UDP `12345` for game traffic.
 
@@ -71,7 +71,7 @@ The bridge verifies the pinned `pokeldn` and `ldn-bridge` submodule HEADs at sta
 ## Verifying and troubleshooting
 
 1. **Island discovery.** `python -m acnh_bridge.check_pc_island --mitm-only` should report an Animal Crossing session. If it times out, confirm the PC airport is hosting Local Play and check the target address.
-2. **Radio and relay startup.** Look for `C3 AP is up` and verify the bridge stays running with its Pia UDP socket bound. A busy COM port may belong to an existing bridge or a serial monitor. When Project Dodo stops hosting (the game exits, or its session changes), the bridge logs `Project Dodo closed the local-play session`, takes the access point down, and waits; it rebuilds the access point on its own when local play comes back, with a new native host address.
+2. **Radio and relay startup.** Look for `C3 AP is up` and verify the bridge stays running with its Pia UDP socket bound. A busy COM port may belong to an existing bridge or a serial monitor. When Project Dodo stops hosting (the game exits, or its session changes), the bridge logs `Project Dodo closed the local-play session`, takes the access point down, and waits; it rebuilds the access point on its own when local play comes back, with a new native host address. A closed gate while a visitor is on the island keeps its session alive: the bridge logs `Project Dodo closed the airport gate; new visitors are refused` and mirrors it on the radio with `ldn.ACCEPT_NONE`, so the current visitor stays connected.
 3. **Switch joins.** Search from the Switch airport via Local Play. A station connection followed by both `Switch UDP` and `PC UDP` confirms traffic in both directions. Ask the user to confirm their character actually lands on the PC island.
 4. **Join stalls after the island is found.** First compare the game versions and the current aliases with the addresses being advertised. A mismatch between the Pia Station or Mesh records and the LDN node addresses can stall the join after wireless association. The bridge logs `Pia address still present after rewriting` when a translated address survives in a message layout it does not know, and warns once when a zlib-compressed Pia message carries an address it cannot translate; both indicate a protocol change rather than a network problem.
 
@@ -91,4 +91,4 @@ git diff --check
 
 Treat `prod.keys`, `.acnh_ldn_passphrase.hex`, game files, saves, `nx_play.log`, and raw logs or radio captures as local data. Pass secrets by file path. Keep secret values and included local data out of Git, messages, and public attachments. When reporting a diagnostic, summarize the observed connection stage and quote only the relevant sanitized log lines.
 
-The README's “unmodified” boundary applies to the visitor console. The repository does not provide console keys or extraction instructions. The bridge's `ACCEPT_ALL` policy means another nearby Switch with the same passphrase can join the LDN network, so document trusted-network use.
+The README's “unmodified” boundary applies to the visitor console. The repository does not provide console keys or extraction instructions. While the gate is open the bridge uses `ACCEPT_ALL`, so another nearby Switch with the same passphrase can join the LDN network; document trusted-network use. A closed gate switches the radio to `ACCEPT_NONE`.

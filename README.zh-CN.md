@@ -41,6 +41,8 @@ Project Dodo 托管的《集合啦！动物森友会》岛屿
 LDN 无线基础固件的 ESP32-C3 上建立无线 LDN 网络并广播岛屿信息。桥接在两个网络间
 双向转发游戏 UDP 流量，并按需改写从 Project Dodo 发往 Switch 的 Pia 报文中的地址
 
+桥接跟随这个会话：本地联机结束时收起接入点，不再广播旧岛；岛屿重新开放时自动重建。有人在岛时关闭机场大门，当前访客保持连接，只拒绝新的加入
+
 本桥接专用于 Nintendo Switch 版《集合啦！动物森友会》的本地联机，所需的游戏、重编译程序、主机密钥和联机凭据由用户在本机准备
 
 ### 本地联机实测截图
@@ -107,7 +109,7 @@ Project Dodo 是独立安装的外部程序，本仓库不包含其源码
 口令由 `python -m acnh_bridge.capture` 抓取：优先读 Project Dodo 的 `nx_play.log`，旧版 Windows 内存扫描只作为回退方案。桥接本身只读保存下来的 `.acnh_ldn_passphrase.hex`，setup 默认复用该文件，需要重新抓取时加 `-RefreshPassphrase`
 密钥文件和口令都不是 Project Dodo 的存档文件，也不会随仓库发布
 
-LDN 网络使用 `ACCEPT_ALL`，C3 驱动会接受已经由硬件解密的帧，因此只要附近的 Switch 知道相同会话口令，就可能作为节点出现
+机场门开着时 LDN 网络使用 `ACCEPT_ALL`，C3 驱动会接受已经由硬件解密的帧，因此只要附近的 Switch 知道相同会话口令，就可能作为节点出现；门关闭后不再接受新节点
 请在可信的家庭网络环境中使用，并在联机结束后停止桥接
 
 `prod.keys`、取得的口令、Project Dodo 游戏数据、原始无线抓包，
