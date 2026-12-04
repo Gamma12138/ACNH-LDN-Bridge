@@ -149,6 +149,43 @@ class AcceptPolicyTests(unittest.TestCase):
         bridge.ap.set_accept_policy.assert_not_called()
         _log.assert_not_called()
 
+    @mock.patch("acnh_bridge.bridge.log")
+    def test_publishing_a_session_keeps_the_gate_policy(self, _log: mock.Mock) -> None:
+        bridge = self.make_bridge()
+        bridge._accept_policy = 1
+        session = mock.Mock(
+            scene_id=0,
+            max_participants=8,
+            name=b"host",
+            app_version=0,
+            advertise_data=b"",
+        )
+
+        bridge._publish_session(session)
+
+        bridge.ap.set_accept_policy.assert_not_called()
+        self.assertEqual(bridge._accept_policy, 1)
+
+
+class SeededTrackerTests(unittest.TestCase):
+    def test_a_seeded_tracker_notices_lost_scans(self) -> None:
+        bridge = Bridge(make_options(), b"\0" * 16)
+        info = mock.Mock(
+            advertise_data=b"\0",
+            scene_id=0,
+            session_id=b"\0" * 16,
+            node_count_max=8,
+            nodes=[mock.Mock(user_name=b"host", local_communication_version=34)],
+        )
+
+        tracker = bridge._seeded_tracker(info)
+
+        self.assertIsNotNone(tracker.session)
+        changed = False
+        for _ in range(4):
+            changed = tracker.update(None)
+        self.assertTrue(changed)
+
 
 class NetworkIdTests(unittest.TestCase):
     def test_the_chosen_octet_avoids_the_loopback_aliases(self) -> None:

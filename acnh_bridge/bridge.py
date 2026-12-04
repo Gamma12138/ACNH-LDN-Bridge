@@ -286,6 +286,7 @@ class Bridge:
             "On the Switch choose airport -> local play."
         )
         log(f"Pia v9 address translation armed: {options.game_private_ip} -> {host_ip}")
+        self._apply_accept_policy(info.station_accept_policy)
 
         self.ldn_udp = stack.udp_socket(options.pia_port)
         self.pc_udp = trio.socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -297,7 +298,7 @@ class Bridge:
             async with trio.open_nursery() as nursery:
                 nursery.start_soon(self._watch_stop, nursery.cancel_scope)
                 nursery.start_soon(self._events, nursery)
-                nursery.start_soon(self._watch_game, nursery.cancel_scope)
+                nursery.start_soon(self._watch_game, nursery.cancel_scope, info)
                 nursery.start_soon(self._switch_to_game)
                 nursery.start_soon(self._game_to_switch)
         finally:
@@ -527,12 +528,29 @@ class Bridge:
         else:
             log("Project Dodo opened the airport gate; visitors can join.")
 
-    async def _watch_game(self, cancel_scope: trio.CancelScope) -> None:
-        import trio
+    def _seeded_tracker(self, info: Any) -> Any:
+        """Start the tracker from the session the access point was built for."""
         from ldn_bridge.hosting import HostTracker
 
-        ldn = self._ldn
         tracker = HostTracker(misses_allowed=3)
+        tracker.update(info)
+        return tracker
+
+    def _publish_session(self, session: Any) -> None:
+        self.ap.info().scene_id = session.scene_id
+        self.ap.info().max_participants = session.max_participants
+        self.ap.participant().name = session.name
+        self.ap.participant().app_version = session.app_version
+        self.ap.set_application_data(session.advertise_data)
+        log(
+            f"Published the current PC island: scene {session.scene_id}, "
+            f"{session.max_participants} players, {len(session.advertise_data)}B"
+        )
+
+    async def _watch_game(self, cancel_scope: trio.CancelScope, info: Any) -> None:
+        import trio
+
+        tracker = self._seeded_tracker(info)
         while True:
             current = await self._scan_game()
             if current is not None:
@@ -550,16 +568,7 @@ class Bridge:
                     self.session_lost = True
                     cancel_scope.cancel()
                     return
-                self.ap.info().scene_id = session.scene_id
-                self.ap.info().max_participants = session.max_participants
-                self.ap.participant().name = session.name
-                self.ap.participant().app_version = session.app_version
-                self.ap.set_application_data(session.advertise_data)
-                self.ap.set_accept_policy(ldn.ACCEPT_ALL)
-                log(
-                    f"Published the current PC island: scene {session.scene_id}, "
-                    f"{session.max_participants} players, {len(session.advertise_data)}B"
-                )
+                self._publish_session(session)
             await trio.sleep(0.2)
 
     async def _events(self, nursery: Any) -> None:
