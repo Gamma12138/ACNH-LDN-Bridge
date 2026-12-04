@@ -18,7 +18,7 @@ The supported session has Project Dodo as host and the Switch as visitor. Both g
   - [check_esp32.py](acnh_bridge/check_esp32.py) and [check_pc_island.py](acnh_bridge/check_pc_island.py): the radio and airport checks.
   - [networking.py](acnh_bridge/networking.py), [credentials.py](acnh_bridge/credentials.py), [constants.py](acnh_bridge/constants.py), [console.py](acnh_bridge/console.py), [paths.py](acnh_bridge/paths.py): the remaining pieces.
 - [tests](tests) covers structured Pia address rewriting, encrypted tag regeneration, footer preservation, the layout diagnostics, passphrase log parsing, and profile defaults; run them with `uv run python -m unittest discover -s tests -v`.
-- [pyproject.toml](pyproject.toml) declares the runtime dependencies and the mypy configuration; [uv.lock](uv.lock) pins the resolved set, and [requirements.txt](requirements.txt) is the fallback manifest for installs without uv.
+- [pyproject.toml](pyproject.toml) declares the runtime dependencies and the `ruff`/`ty` configuration; [uv.lock](uv.lock) pins the resolved set, [requirements.txt](requirements.txt) and [requirements-dev.txt](requirements-dev.txt) are the fallback manifests for installs without uv.
 - [pokeldn](pokeldn) and [ldn-bridge](ldn-bridge) are pinned Git submodules. Setup applies [the pokeldn patch](patches/pokeldn-acnh.patch) to the pinned source. Keep project-specific changes to pokeldn reproducible through that patch.
 
 Project Dodo is a separately installed application. For tasks that require inspecting its source, choose whichever access fits the task, such as the GitHub CLI (`gh`), an existing local checkout, or a temporary clone. Use the tested upstream commit `d614b8d9f9c6a7d6b1ad5a6b074f4a84f285d679` when reproducing behavior.
@@ -37,7 +37,7 @@ There are no Python scripts in the repository root. Under `uv`, prefix a command
 
 ## Running the bridge on Windows
 
-Use PowerShell from this repository root. For a fresh checkout, run `.\setup.ps1` to initialize submodules and install dependencies. It prefers `uv` (`uv sync`, driven by `pyproject.toml` and `uv.lock`) and falls back to Python's `venv` and `pip` when `uv` is unavailable: `pip install -r requirements.txt` for the pinned runtime set and `pip install --no-deps -e .` so both paths provide the same `acnh-ldn-*` scripts. `uv sync` also installs the `dev` group, which is why `uv run mypy` works straight after setup. The setup checks the radio firmware, the Project Dodo process, and the open airport. It starts the bridge in the foreground once its checks pass and records the output in `logs/setup-*.log`. Use `-CheckOnly` for installation and readiness checks; it exits non-zero when a check fails. See `SETUP.md` for the launch arguments.
+Use PowerShell from this repository root. For a fresh checkout, run `.\setup.ps1` to initialize submodules and install dependencies. It prefers `uv` (`uv sync`, driven by `pyproject.toml` and `uv.lock`) and falls back to Python's `venv` and `pip` when `uv` is unavailable: `pip install -r requirements.txt` for the pinned runtime set and `pip install --no-deps -e .` so both paths provide the same `acnh-ldn-*` scripts. Both paths also install the astral-sh toolchain, `ruff` and `ty` (`uv sync` from the `dev` group, `pip install -r requirements-dev.txt` otherwise), so `uv run ruff check .` and `uv run ty check` work straight after setup. The setup checks the radio firmware, the Project Dodo process, and the open airport. It starts the bridge in the foreground once its checks pass and records the output in `logs/setup-*.log`. Use `-CheckOnly` for installation and readiness checks; it exits non-zero when a check fails. See `SETUP.md` for the launch arguments.
 
 Run the same commands through uv when the environment is already synced.
 
@@ -75,11 +75,13 @@ The bridge verifies the pinned `pokeldn` and `ldn-bridge` submodule HEADs at sta
 3. **Switch joins.** Search from the Switch airport via Local Play. A station connection followed by both `Switch UDP` and `PC UDP` confirms traffic in both directions. Ask the user to confirm their character actually lands on the PC island.
 4. **Join stalls after the island is found.** First compare the game versions and the current aliases with the addresses being advertised. A mismatch between the Pia Station or Mesh records and the LDN node addresses can stall the join after wireless association. The bridge logs `Pia address still present after rewriting` when a translated address survives in a message layout it does not know, and warns once when a zlib-compressed Pia message carries an address it cannot translate; both indicate a protocol change rather than a network problem.
 
-For changes that can be checked without the console, run the tests, syntax checks, and argument checks before calling them verified.
+For changes that can be checked without the console, run the tests, the linter, the type checker, and the argument checks before calling them verified.
 
 ```powershell
 uv run python -m unittest discover -s tests -v
-uv run mypy
+uv run ruff check .
+uv run ruff format --check .
+uv run ty check
 uv run python -m acnh_bridge --help
 uv run python -m acnh_bridge.check_esp32 --help
 git diff --check

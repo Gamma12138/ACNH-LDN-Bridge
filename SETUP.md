@@ -5,7 +5,8 @@ pinned upstream repositories, applies the pokeldn patch, and creates the
 bridge's Python environment in `.venv`. The script uses `uv` when it is on
 PATH: `pyproject.toml` declares the dependencies and `uv.lock` pins the resolved
 set, so setup runs `uv sync`. Without `uv` it falls back to Python's built-in
-`venv` and `pip` with `requirements.txt`. Both modes reuse an existing `.venv`.
+`venv` and `pip` with `requirements.txt`. Both modes reuse an existing `.venv`
+and install the astral-sh toolchain (`ruff`, `ty`) alongside the bridge.
 `-Python` selects the interpreter for the `venv` fallback.
 
 Install `uv` first when you want that path:
@@ -29,12 +30,25 @@ Without uv:
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pip install --no-deps -e .
 ```
 
 `--no-deps` keeps pip from resolving `ldn` from PyPI; the vendored copy comes from
 `requirements.txt`. The last command installs this checkout so `python -m acnh_bridge`
 and the `acnh-ldn-*` console scripts work from any directory, as they do under uv.
+
+## Checking changes
+
+The project uses the astral-sh toolchain: `uv` for the environment, `ruff` for
+linting and formatting, `ty` for type checking.
+
+```powershell
+uv run ruff check .
+uv run ruff format --check .
+uv run ty check
+uv run python -m unittest discover -s tests -v
+```
 
 Setup checks the ESP32-C3 radio and its pokeldn firmware, then searches for
 the open Project Dodo island. When both checks pass, setup starts the bridge
