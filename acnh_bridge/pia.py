@@ -21,6 +21,7 @@ from .constants import (
     LOCAL_UPDATE_SESSION_FIXED,
     MESH_JOIN_RESPONSE,
     MESH_JOIN_RESPONSE_HEADER,
+    MESH_LOCATION_FIELD,
     MESH_PROTOCOL,
     MESH_STATION_SIZE,
     MESH_UPDATE,
@@ -67,20 +68,22 @@ def _rewrite_station_location(
     offset: int,
     old_address: bytes,
     new_address: bytes,
+    bound: int | None = None,
 ) -> int:
     """Rewrite only address fields in a Pia station-location structure."""
-    if offset + 2 > len(data):
+    limit = len(data) if bound is None else min(bound, len(data))
+    if offset + 2 > limit:
         return 0
     public_size, private_size = data[offset], data[offset + 1]
     cursor = offset + 2
     changed = 0
     for size in (public_size, private_size):
-        if cursor + size > len(data):
+        if cursor + size > limit:
             return changed
         if size == 6:
             changed += _rewrite_ipv4_at(data, cursor, old_address, new_address)
         cursor += size
-    if cursor + 6 <= len(data):
+    if cursor + 6 <= limit:
         changed += _rewrite_ipv4_at(data, cursor, old_address, new_address)
     return changed
 
@@ -226,7 +229,7 @@ class PiaAddressRewriter:
         location_offset = size_offset + 2
         if location_offset + location_size > end:
             return 0
-        return _rewrite_station_location(data, location_offset, old_address, new_address)
+        return _rewrite_station_location(data, location_offset, old_address, new_address, bound=end)
 
     def _rewrite_mesh_payload(
         self,
@@ -256,7 +259,13 @@ class PiaAddressRewriter:
             offset = location_offset + index * MESH_STATION_SIZE
             if offset + MESH_STATION_SIZE > end:
                 break
-            changed += _rewrite_station_location(data, offset, old_address, new_address)
+            changed += _rewrite_station_location(
+                data,
+                offset,
+                old_address,
+                new_address,
+                bound=min(end, offset + MESH_LOCATION_FIELD),
+            )
         return changed
 
     def rewrite(

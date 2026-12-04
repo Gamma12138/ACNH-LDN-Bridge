@@ -16,7 +16,7 @@ from pokeldn.ldn import (
     station_protocol,
 )
 
-from acnh_bridge import constants
+from acnh_bridge import constants, pia
 from support import (
     GAME_PRIVATE_IP,
     GOLDEN_ENCRYPTED_PACKET,
@@ -201,6 +201,36 @@ class PiaAddressRewriterTests(unittest.TestCase):
 
         self.assertEqual(second.packet, first.packet)
         self.assertEqual(second.applied, ())
+
+
+class StationLocationBoundTests(unittest.TestCase):
+    def _location(self) -> tuple[bytearray, bytes, bytes]:
+        import socket
+        import struct
+
+        old = socket.inet_aton(GAME_PRIVATE_IP)
+        new = socket.inet_aton(NATIVE_HOST_IP)
+        # size 6 is a four-byte address plus a two-byte port.
+        field = old + struct.pack(">H", 12345)
+        return bytearray(b"\x06\x06" + field + field + field), old, new
+
+    def test_the_bound_stops_before_the_next_address(self) -> None:
+        data, old, new = self._location()
+
+        changed = pia._rewrite_station_location(data, 0, old, new, bound=8)
+
+        self.assertEqual(changed, 1)
+        self.assertEqual(bytes(data[2:6]), new)
+        self.assertEqual(bytes(data[8:12]), old)
+
+    def test_without_a_bound_every_address_in_the_record_is_rewritten(self) -> None:
+        data, old, new = self._location()
+
+        changed = pia._rewrite_station_location(data, 0, old, new)
+
+        self.assertEqual(changed, 3)
+        self.assertEqual(bytes(data[8:12]), new)
+        self.assertEqual(bytes(data[14:18]), new)
 
 
 if __name__ == "__main__":
