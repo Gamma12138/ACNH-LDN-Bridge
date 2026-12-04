@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 import socket
 import struct
 import time
@@ -39,6 +40,12 @@ def select_channel(reported: int) -> int:
     if MIN_CHANNEL <= reported <= MAX_CHANNEL:
         return reported
     return DEFAULT_CHANNEL
+
+
+def choose_network_id(avoid: set[int]) -> int:
+    """Pick the link-local third octet, away from the loopback aliases in use."""
+    candidates = [octet for octet in range(1, 128) if octet not in avoid]
+    return secrets.choice(candidates)
 
 
 class RadioLog:
@@ -202,6 +209,19 @@ class Bridge:
 
         host = info.nodes[0]
         os.environ["POKELDN_ESP32_AP_MAC"] = ":".join(f"{byte:02x}" for byte in bytes(host.mac))
+        # The pinned LDN stack picks 169.254.<id>.1 at random; keep that third octet
+        # away from the loopback aliases the bridge itself binds.
+        aliases = {
+            int(address.split(".")[2])
+            for address in (
+                self.options.game_ip,
+                self.options.control_ip,
+                self.options.switch_ip,
+                self.options.game_private_ip,
+            )
+            if address.startswith("169.254.")
+        }
+        os.environ["POKELDN_LDN_NETWORK_ID"] = str(choose_network_id(aliases))
         param = ldn.CreateNetworkParam()
         param.keys = keys
         param.phyname = "esp32"

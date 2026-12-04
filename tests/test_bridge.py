@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import trio
 
 import support  # noqa: F401  (sets up sys.path for the vendored modules)
-from acnh_bridge.bridge import Bridge, select_channel
+from acnh_bridge.bridge import Bridge, choose_network_id, select_channel
 from acnh_bridge.config import BridgeOptions
 
 
@@ -148,6 +148,16 @@ class AcceptPolicyTests(unittest.TestCase):
 
         bridge.ap.set_accept_policy.assert_not_called()
         _log.assert_not_called()
+
+
+class NetworkIdTests(unittest.TestCase):
+    def test_the_chosen_octet_avoids_the_loopback_aliases(self) -> None:
+        for _ in range(50):
+            self.assertNotIn(choose_network_id({49, 50}), {49, 50})
+
+    def test_the_chosen_octet_stays_link_local(self) -> None:
+        for _ in range(50):
+            self.assertIn(choose_network_id(set()), range(1, 128))
 
 
 if __name__ == "__main__":
