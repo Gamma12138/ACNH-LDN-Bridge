@@ -13,7 +13,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
-$ProjectRoot = $PSScriptRoot
+$ProjectRoot = Split-Path -Parent $PSScriptRoot
 $RadioRepo = Join-Path $ProjectRoot 'pokeldn'
 $RadioPatch = Join-Path $ProjectRoot 'patches/pokeldn-acnh.patch'
 $VenvPath = Join-Path $ProjectRoot '.venv'

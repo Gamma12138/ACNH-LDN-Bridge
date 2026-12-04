@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$ProjectRoot = $PSScriptRoot
+$ProjectRoot = Split-Path -Parent $PSScriptRoot
 $Logs = Join-Path $ProjectRoot 'logs'
 # The supported launches are `python -m acnh_bridge` and `acnh-ldn-bridge.exe`.
 $BridgePattern = '(?:-m\s+acnh_bridge(?:\s|$)|acnh-ldn-bridge\.exe)'
