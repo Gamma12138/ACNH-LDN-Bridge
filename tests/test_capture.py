@@ -36,6 +36,23 @@ class ScanLogTests(unittest.TestCase):
 
         self.assertEqual(candidates, {passphrase: "mode=1 len=16 log line 3"})
 
+    def test_a_half_written_line_does_not_discard_the_last_complete_record(self) -> None:
+        passphrase = bytes(range(16))
+        config = (struct.pack("<HH", 1, len(passphrase)) + passphrase).ljust(
+            SECURITY_CONFIG_SIZE, b"\0"
+        )
+        hexed = " ".join(f"{byte:02x}" for byte in config)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "nx_play.log"
+            path.write_text(
+                "ldn: security config " + hexed + "\nldn: security config " + hexed[:-1] + "\n",
+                encoding="utf-8",
+            )
+
+            candidates = scan_log(path)
+
+        self.assertEqual(candidates, {passphrase: "mode=1 len=16 log line 1"})
+
 
 if __name__ == "__main__":
     unittest.main()

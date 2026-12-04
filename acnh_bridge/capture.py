@@ -200,10 +200,15 @@ def scan_log(path: Path) -> dict[bytes, str]:
         if index < 0:
             continue
         packed_hex = re.sub(rb"[^0-9a-f]", b"", line[index + len(MARKER) :], flags=re.IGNORECASE)
-        pairs = [
-            bytes.fromhex(packed_hex[offset : offset + 2].decode())
-            for offset in range(0, min(len(packed_hex), SECURITY_CONFIG_SIZE * 2), 2)
-        ]
+        try:
+            pairs = [
+                bytes.fromhex(packed_hex[offset : offset + 2].decode())
+                for offset in range(0, min(len(packed_hex), SECURITY_CONFIG_SIZE * 2), 2)
+            ]
+        except ValueError:
+            # A line still being written can end on a half byte; ignore it and keep the
+            # last complete record.
+            continue
         if len(pairs) < SECURITY_CONFIG_SIZE:
             continue
         config = b"".join(pairs[:SECURITY_CONFIG_SIZE])
