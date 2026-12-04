@@ -1,6 +1,6 @@
 # Windows setup
 
-Double-click `setup.cmd` or run `setup.ps1` from PowerShell. The setup checks out the
+Double-click `scripts\setup.cmd` or run `scripts\setup.ps1` from PowerShell. The setup checks out the
 pinned upstream repositories, applies the pokeldn patch, and creates the
 bridge's Python environment in `.venv`. The script uses `uv` when it is on
 PATH: `pyproject.toml` declares the dependencies and `uv.lock` pins the resolved
@@ -16,7 +16,7 @@ winget install --id=astral-sh.uv -e
 ```
 
 ```powershell
-.\setup.ps1
+.\scripts\setup.ps1
 ```
 
 Sync the environment by hand when you only need the dependencies.
@@ -54,7 +54,7 @@ Setup checks the ESP32-C3 radio and its pokeldn firmware, then searches for
 the open Project Dodo island. When both checks pass, setup starts the bridge
 in the same window. It detects the working serial port and prompts for any
 missing launch values. Stop the bridge with Ctrl+C in its window, by running
-`.\stop.ps1`, or by double-clicking `stop.cmd`. Setup and bridge output is
+`.\scripts\stop.ps1`, or by double-clicking `scripts\stop.cmd`. Setup and bridge output is
 saved to `logs/setup-*.log`. The stop scripts write to `logs/stop-*.log`.
 Setup also refuses to continue if either Git submodule no longer matches the
 tested revision.
@@ -65,7 +65,7 @@ existing `169.254.49.1` loopback alias when available, then `127.0.0.1`.
 Use `-GameIp` to specify the endpoint.
 
 ```powershell
-.\setup.ps1 -CheckOnly -Port COM7 -GameIp 169.254.49.1
+.\scripts\setup.ps1 -CheckOnly -Port COM7 -GameIp 169.254.49.1
 ```
 
 Setup selects the PC's current LAN IPv4 address for Project Dodo control
@@ -77,9 +77,9 @@ and `-ControlIp` to override the defaults.
 The loopback alias can also be checked or managed separately.
 
 ```powershell
-.\network.cmd Status
-.\network.cmd Add
-.\network.cmd Remove
+.\scripts\network.cmd Status
+.\scripts\network.cmd Add
+.\scripts\network.cmd Remove
 ```
 
 `Add` and `Remove` require an administrator terminal. Remove the bridge first
@@ -92,7 +92,7 @@ passphrase again from the current local-play session; a failed refresh keeps the
 existing file. To run without prompts, pass the path with `-Keys`.
 
 ```powershell
-.\setup.ps1 -Keys "C:\path\to\prod.keys"
+.\scripts\setup.ps1 -Keys "C:\path\to\prod.keys"
 ```
 
 The following example supplies the network values explicitly, using the PC's
@@ -101,7 +101,7 @@ current LAN address for control and Pia.
 ```powershell
 $lan = Find-NetRoute -RemoteIPAddress 1.1.1.1 |
     Where-Object IPAddress | Select-Object -First 1 -ExpandProperty IPAddress
-.\setup.ps1 -Port COM7 -Keys "C:\path\to\prod.keys" `
+.\scripts\setup.ps1 -Port COM7 -Keys "C:\path\to\prod.keys" `
     -GameIp 169.254.49.1 -SwitchIp 169.254.49.2 `
     -GamePrivateIp $lan -ControlIp $lan
 ```

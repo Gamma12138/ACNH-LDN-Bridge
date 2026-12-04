@@ -122,7 +122,7 @@ The tested setup requires:
 - pokeldn's ESP32 **LDN wireless base firmware** installed on the ESP32-C3.
 - A working serial connection between the PC and the ESP32-C3.
 - An IPv4 address assigned to the PC for the Switch node. `--profile loopback`
-  uses `169.254.49.2`, which `setup.ps1` can add automatically.
+  uses `169.254.49.2`, which `scripts\setup.ps1` can add automatically.
 - A locally supplied `prod.keys` file for wireless LDN authentication and encryption.
 - The current ACNH LDN passphrase, captured from Project Dodo's `nx_play.log`
   and kept in `.acnh_ldn_passphrase.hex`.

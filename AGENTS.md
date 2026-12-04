@@ -9,7 +9,7 @@ The supported session has Project Dodo as host and the Switch as visitor. Both g
 ## Repository map
 
 - [README.md](README.md) and [README.zh-CN.md](README.zh-CN.md) describe the purpose, dependencies, hardware, and verified setup.
-- [SETUP.md](SETUP.md) documents Windows setup and the launch arguments. [setup.cmd](setup.cmd) is the interactive wrapper for [setup.ps1](setup.ps1). Use [stop.ps1](stop.ps1) or [stop.cmd](stop.cmd) to stop the bridge started from this checkout. [network.cmd](network.cmd) checks, adds, or removes the loopback alias. Check `logs/stop-*.log` and `logs/network-*.log` for results.
+- [SETUP.md](SETUP.md) documents Windows setup and the launch arguments. [scripts](scripts) holds the Windows entry points: [scripts/setup.cmd](scripts/setup.cmd) is the interactive wrapper for [scripts/setup.ps1](scripts/setup.ps1); [scripts/stop.ps1](scripts/stop.ps1) or [scripts/stop.cmd](scripts/stop.cmd) stops the bridge started from this checkout; [scripts/network.cmd](scripts/network.cmd) checks, adds, or removes the loopback alias. Check `logs/stop-*.log` and `logs/network-*.log` for results.
 - [acnh_bridge](acnh_bridge) is the whole implementation; the repository root has no Python scripts:
   - [__main__.py](acnh_bridge/__main__.py), [cli.py](acnh_bridge/cli.py), and [config.py](acnh_bridge/config.py): `python -m acnh_bridge`, the command line, and the resolved `BridgeOptions`.
   - [bridge.py](acnh_bridge/bridge.py): radio session, LDN access point, and the relay tasks.
@@ -37,7 +37,7 @@ There are no Python scripts in the repository root. Under `uv`, prefix a command
 
 ## Running the bridge on Windows
 
-Use PowerShell from this repository root. For a fresh checkout, run `.\setup.ps1` to initialize submodules and install dependencies. It prefers `uv` (`uv sync`, driven by `pyproject.toml` and `uv.lock`) and falls back to Python's `venv` and `pip` when `uv` is unavailable: `pip install -r requirements.txt` for the pinned runtime set and `pip install --no-deps -e .` so both paths provide the same `acnh-ldn-*` scripts. Both paths also install the astral-sh toolchain, `ruff` and `ty` (`uv sync` from the `dev` group, `pip install -r requirements-dev.txt` otherwise), so `uv run ruff check .` and `uv run ty check` work straight after setup. The setup checks the radio firmware, the Project Dodo process, and the open airport. It starts the bridge in the foreground once its checks pass and records the output in `logs/setup-*.log`. Use `-CheckOnly` for installation and readiness checks; it exits non-zero when a check fails. See `SETUP.md` for the launch arguments.
+Use PowerShell from this repository root. For a fresh checkout, run `.\scripts\setup.ps1` to initialize submodules and install dependencies. It prefers `uv` (`uv sync`, driven by `pyproject.toml` and `uv.lock`) and falls back to Python's `venv` and `pip` when `uv` is unavailable: `pip install -r requirements.txt` for the pinned runtime set and `pip install --no-deps -e .` so both paths provide the same `acnh-ldn-*` scripts. Both paths also install the astral-sh toolchain, `ruff` and `ty` (`uv sync` from the `dev` group, `pip install -r requirements-dev.txt` otherwise), so `uv run ruff check .` and `uv run ty check` work straight after setup. The setup checks the radio firmware, the Project Dodo process, and the open airport. It starts the bridge in the foreground once its checks pass and records the output in `logs/setup-*.log`. Use `-CheckOnly` for installation and readiness checks; it exits non-zero when a check fails. See `SETUP.md` for the launch arguments.
 
 Run the same commands through uv when the environment is already synced.
 
@@ -52,7 +52,7 @@ uv run python -m acnh_bridge.check_pc_island --mitm-only
 winget install --id=astral-sh.uv -e
 ```
 
-The winget source carries `astral-sh.uv` (published by Astral Software); without winget, `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"` is the upstream installer. Neither is required: `setup.ps1` installs and runs the bridge with `venv` and `pip` alone.
+The winget source carries `astral-sh.uv` (published by Astral Software); without winget, `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"` is the upstream installer. Neither is required: `scripts\setup.ps1` installs and runs the bridge with `venv` and `pip` alone.
 
 Use the user's existing Project Dodo installation. For a live test, have Project Dodo load the intended save and open the airport to visitors via **Local Play**. Connect an ESP32-C3 over USB with pokeldn's LDN radio firmware already installed. If the bridge is already running, use its process status and recent logs to check the radio before trying to open the same serial port.
 

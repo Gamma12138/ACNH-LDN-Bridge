@@ -87,7 +87,7 @@ Project Dodo 是独立安装的外部程序，本仓库不包含其源码
 - 通过 USB 数据线连接电脑的 **ESP32-C3 开发板**，已刷入 pokeldn 的 **LDN 无线基础固件**，串口可正常打开
 - 未改机的正版 Switch 和运行 Project Dodo 的电脑，两端均使用目前唯一验证通过的游戏版本 `3.0.3`
 - Project Dodo 中已开放本地联机的机场入口
-- 为 Switch 节点分配的电脑 IPv4 地址，`--profile loopback` 默认使用 `169.254.49.2`，`setup.ps1` 可以自动创建该环回别名
+- 为 Switch 节点分配的电脑 IPv4 地址，`--profile loopback` 默认使用 `169.254.49.2`，`scripts\setup.ps1` 可以自动创建该环回别名
 - 用于无线 LDN 认证和加密的本地 `prod.keys` 文件
 - 从 Project Dodo 的 `nx_play.log` 抓取、保存在 `.acnh_ldn_passphrase.hex` 的当前 ACNH LDN 口令
 
