@@ -8,7 +8,6 @@ import struct
 import time
 from typing import TYPE_CHECKING, Any
 
-from .config import BridgeOptions
 from .console import log
 from .constants import (
     ACNH_LOCAL_COMMUNICATION_ID,
@@ -27,6 +26,8 @@ from .pia import PiaAddressRewriter
 
 if TYPE_CHECKING:
     import trio
+
+    from .config import BridgeOptions
 
 VALID_CHANNELS = (1, 6, 11, 36, 40, 44, 48)
 
@@ -359,11 +360,7 @@ class Bridge:
                     f"head {payload[:4].hex()}"
                 )
             for station in stations:
-                try:
-                    result = rewriter.rewrite(payload, options.switch_ip, station.ip_address)
-                except Exception as error:
-                    log(f"Could not rewrite one Pia packet for {station.ip_address}: {error}")
-                    continue
+                result = rewriter.rewrite(payload, options.switch_ip, station.ip_address)
                 self._log_rewrite(station.ip_address, result)
                 try:
                     self.ldn_udp.sendto(result.packet, (station.ip_address, options.pia_port))

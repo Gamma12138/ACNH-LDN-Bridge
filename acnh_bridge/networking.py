@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-import argparse
 import ipaddress
 import socket
 import subprocess
+from typing import TYPE_CHECKING
 
 from .constants import PINNED_LDN_BRIDGE_COMMIT, PINNED_POKELDN_COMMIT
 from .paths import REPO_ROOT
+
+if TYPE_CHECKING:
+    import argparse
 
 
 def detect_lan_ipv4() -> str:

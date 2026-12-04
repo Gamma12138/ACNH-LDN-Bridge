@@ -15,6 +15,8 @@ from pokeldn.ldn import (
     pia5,
     station_protocol,
 )
+
+from acnh_bridge import constants
 from support import (
     GAME_PRIVATE_IP,
     GOLDEN_ENCRYPTED_PACKET,
@@ -28,8 +30,6 @@ from support import (
     make_rewriter,
     plaintext_for_packet,
 )
-
-from acnh_bridge import constants
 
 
 class PiaAddressRewriterTests(unittest.TestCase):

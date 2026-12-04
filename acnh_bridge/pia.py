@@ -10,8 +10,7 @@ from __future__ import annotations
 import socket
 import struct
 import zlib
-from collections.abc import Iterator
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from .constants import (
     ACNH_GAME_KEY,
@@ -37,6 +36,9 @@ from .constants import (
     STATION_MESSAGES_WITH_LOCATION,
     STATION_PROTOCOL,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 class RewriteResult(NamedTuple):
@@ -179,56 +181,83 @@ class PiaAddressRewriter:
         new_address: bytes,
     ) -> int:
         if protocol == LOCAL_PROTOCOL:
-            if end - start < LOCAL_UPDATE_SESSION_FIXED or data[start] != 1:
-                return 0
-            if data[start + 1] != LOCAL_UPDATE_SESSION:
-                return 0
-            changed = 0
-            for index in range(LOCAL_NODE_COUNT):
-                address = start + LOCAL_UPDATE_SESSION_FIXED + index * LOCAL_NODE_SIZE
-                if address + LOCAL_NODE_SIZE > end:
-                    break
-                changed += _rewrite_ipv4_at(data, address, old_address, new_address)
-            return changed
-
+            return self._rewrite_local_payload(data, start, end, old_address, new_address)
         if protocol == STATION_PROTOCOL:
-            if end - start < 18 or data[start] not in STATION_MESSAGES_WITH_LOCATION:
-                return 0
-            protocol_count = data[start + 15]
-            size_offset = start + 16 + protocol_count * 2
-            if size_offset + 2 > end:
-                return 0
-            location_size = struct.unpack_from(">H", data, size_offset)[0]
-            location_offset = size_offset + 2
-            if location_offset + location_size > end:
-                return 0
-            return _rewrite_station_location(data, location_offset, old_address, new_address)
-
+            return self._rewrite_station_payload(data, start, end, old_address, new_address)
         if protocol == MESH_PROTOCOL:
-            if end - start < MESH_UPDATE_HEADER:
-                return 0
-            message_type = data[start]
-            if message_type == MESH_UPDATE:
-                count = data[start + 10]
-                location_offset = start + MESH_UPDATE_HEADER
-            elif message_type == MESH_JOIN_RESPONSE:
-                if end - start < MESH_JOIN_RESPONSE_HEADER:
-                    return 0
-                if data[start + 1] == 0 and data[start + 2 : start + 4] == b"\xff\xff":
-                    return 0
-                count = data[start + 6]
-                location_offset = start + MESH_JOIN_RESPONSE_HEADER
-            else:
-                return 0
-            changed = 0
-            for index in range(count):
-                offset = location_offset + index * MESH_STATION_SIZE
-                if offset + MESH_STATION_SIZE > end:
-                    break
-                changed += _rewrite_station_location(data, offset, old_address, new_address)
-            return changed
-
+            return self._rewrite_mesh_payload(data, start, end, old_address, new_address)
         return 0
+
+    def _rewrite_local_payload(
+        self,
+        data: bytearray,
+        start: int,
+        end: int,
+        old_address: bytes,
+        new_address: bytes,
+    ) -> int:
+        if end - start < LOCAL_UPDATE_SESSION_FIXED or data[start] != 1:
+            return 0
+        if data[start + 1] != LOCAL_UPDATE_SESSION:
+            return 0
+        changed = 0
+        for index in range(LOCAL_NODE_COUNT):
+            address = start + LOCAL_UPDATE_SESSION_FIXED + index * LOCAL_NODE_SIZE
+            if address + LOCAL_NODE_SIZE > end:
+                break
+            changed += _rewrite_ipv4_at(data, address, old_address, new_address)
+        return changed
+
+    def _rewrite_station_payload(
+        self,
+        data: bytearray,
+        start: int,
+        end: int,
+        old_address: bytes,
+        new_address: bytes,
+    ) -> int:
+        if end - start < 18 or data[start] not in STATION_MESSAGES_WITH_LOCATION:
+            return 0
+        protocol_count = data[start + 15]
+        size_offset = start + 16 + protocol_count * 2
+        if size_offset + 2 > end:
+            return 0
+        location_size = struct.unpack_from(">H", data, size_offset)[0]
+        location_offset = size_offset + 2
+        if location_offset + location_size > end:
+            return 0
+        return _rewrite_station_location(data, location_offset, old_address, new_address)
+
+    def _rewrite_mesh_payload(
+        self,
+        data: bytearray,
+        start: int,
+        end: int,
+        old_address: bytes,
+        new_address: bytes,
+    ) -> int:
+        if end - start < MESH_UPDATE_HEADER:
+            return 0
+        message_type = data[start]
+        if message_type == MESH_UPDATE:
+            count = data[start + 10]
+            location_offset = start + MESH_UPDATE_HEADER
+        elif message_type == MESH_JOIN_RESPONSE:
+            if end - start < MESH_JOIN_RESPONSE_HEADER:
+                return 0
+            if data[start + 1] == 0 and data[start + 2 : start + 4] == b"\xff\xff":
+                return 0
+            count = data[start + 6]
+            location_offset = start + MESH_JOIN_RESPONSE_HEADER
+        else:
+            return 0
+        changed = 0
+        for index in range(count):
+            offset = location_offset + index * MESH_STATION_SIZE
+            if offset + MESH_STATION_SIZE > end:
+                break
+            changed += _rewrite_station_location(data, offset, old_address, new_address)
+        return changed
 
     def rewrite(
         self,

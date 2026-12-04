@@ -17,12 +17,14 @@ import re
 import struct
 import subprocess
 import sys
-from collections.abc import Iterator
 from ctypes import wintypes
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .paths import REPO_ROOT
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 PROCESS_VM_READ = 0x0010
@@ -197,7 +199,7 @@ def scan_log(path: Path) -> dict[bytes, str]:
         index = line.find(MARKER)
         if index < 0:
             continue
-        packed_hex = re.sub(rb"[^0-9a-f]", b"", line[index + len(MARKER) :], flags=re.I)
+        packed_hex = re.sub(rb"[^0-9a-f]", b"", line[index + len(MARKER) :], flags=re.IGNORECASE)
         pairs = [
             bytes.fromhex(packed_hex[offset : offset + 2].decode())
             for offset in range(0, min(len(packed_hex), SECURITY_CONFIG_SIZE * 2), 2)
@@ -290,7 +292,7 @@ def run_capture(output: Path = DEFAULT_OUTPUT, log_path: Path | None = None) -> 
             finally:
                 kernel32.CloseHandle(process)
             source = "acnh.exe memory"
-        except Exception as error:
+        except (OSError, RuntimeError, ValueError) as error:
             print(f"Could not recover SecurityConfig: {error}", file=sys.stderr)
             return 1
 
@@ -314,7 +316,7 @@ def run_capture(output: Path = DEFAULT_OUTPUT, log_path: Path | None = None) -> 
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(phrase.hex(), encoding="ascii")
     with contextlib.suppress(OSError):
-        os.chmod(output, 0o600)
+        output.chmod(0o600)
     print(
         f"Recovered one SecurityConfig from {source} ({detail}). Wrote it to "
         f"{output.name}; value not shown."

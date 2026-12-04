@@ -12,7 +12,6 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import support  # noqa: F401  (sets up sys.path for the vendored modules)
-
 from acnh_bridge.config import parse_options
 
 DETECT = "acnh_bridge.config.detect_lan_ipv4"

@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .constants import (
     DEFAULT_GAME_IP,
@@ -15,6 +15,9 @@ from .constants import (
 )
 from .networking import detect_lan_ipv4, validate_ipv4
 from .paths import REPO_ROOT
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 DEFAULT_PASSPHRASE_FILE = REPO_ROOT / ".acnh_ldn_passphrase.hex"
 PROFILES = ("loopback", "lan")
