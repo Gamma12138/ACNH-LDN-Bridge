@@ -159,6 +159,9 @@ try {
             }
             $InstallResult = Invoke-LoggedCommand $BridgePython @('-m', 'pip', 'install', '-r', 'requirements.txt')
             if ($InstallResult -ne 0) { throw 'Could not install the Python dependencies.' }
+            # ruff and ty are the linter and type checker the project documents.
+            $InstallResult = Invoke-LoggedCommand $BridgePython @('-m', 'pip', 'install', '-r', 'requirements-dev.txt')
+            if ($InstallResult -ne 0) { throw 'Could not install the development tools (ruff, ty).' }
             # Install this checkout so `python -m acnh_bridge` and the console scripts work
             # from any directory, exactly as they do under uv.
             $InstallResult = Invoke-LoggedCommand $BridgePython @('-m', 'pip', 'install', '--no-deps', '-e', '.')

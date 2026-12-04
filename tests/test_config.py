@@ -11,9 +11,9 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import support  # noqa: E402,F401  (sets up sys.path for the vendored modules)
+import support  # noqa: F401  (sets up sys.path for the vendored modules)
 
-from acnh_bridge.config import parse_options  # noqa: E402
+from acnh_bridge.config import parse_options
 
 DETECT = "acnh_bridge.config.detect_lan_ipv4"
 
@@ -30,9 +30,7 @@ class NetworkProfileTests(unittest.TestCase):
 
     @mock.patch(DETECT, return_value="192.168.1.20")
     def test_lan_profile_uses_the_detected_address(self, _detect: mock.Mock) -> None:
-        options = parse_options(
-            ["--port", "COM7", "--keys", "prod.keys", "--profile", "lan"]
-        )
+        options = parse_options(["--port", "COM7", "--keys", "prod.keys", "--profile", "lan"])
 
         self.assertEqual(options.switch_ip, "192.168.1.20")
         self.assertEqual(options.control_ip, "192.168.1.20")
@@ -40,9 +38,7 @@ class NetworkProfileTests(unittest.TestCase):
     @mock.patch(DETECT, return_value="")
     def test_lan_profile_without_an_address_errors(self, _detect: mock.Mock) -> None:
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
-            parse_options(
-                ["--port", "COM7", "--keys", "prod.keys", "--profile", "lan"]
-            )
+            parse_options(["--port", "COM7", "--keys", "prod.keys", "--profile", "lan"])
 
     @mock.patch(DETECT, return_value="192.168.1.20")
     def test_invalid_address_is_rejected(self, _detect: mock.Mock) -> None:

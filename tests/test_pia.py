@@ -9,7 +9,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from support import (  # noqa: E402
+from pokeldn.ldn import (
+    local_protocol,
+    mesh_protocol,
+    pia5,
+    station_protocol,
+)
+from support import (
     GAME_PRIVATE_IP,
     GOLDEN_ENCRYPTED_PACKET,
     GOLDEN_PLAIN_PACKET,
@@ -23,13 +29,7 @@ from support import (  # noqa: E402
     plaintext_for_packet,
 )
 
-from acnh_bridge import constants  # noqa: E402
-from pokeldn.ldn import (  # noqa: E402
-    local_protocol,
-    mesh_protocol,
-    pia5,
-    station_protocol,
-)
+from acnh_bridge import constants
 
 
 class PiaAddressRewriterTests(unittest.TestCase):
@@ -76,9 +76,7 @@ class PiaAddressRewriterTests(unittest.TestCase):
         self.assertEqual(sum(count for _, _, count in result.applied), 3)
         self.assertEqual(result.packet, GOLDEN_ENCRYPTED_PACKET)
         self.assertNotEqual(
-            result.packet[
-                constants.PIA_TAG_OFFSET : constants.PIA_CIPHERTEXT_OFFSET
-            ],
+            result.packet[constants.PIA_TAG_OFFSET : constants.PIA_CIPHERTEXT_OFFSET],
             packet[constants.PIA_TAG_OFFSET : constants.PIA_CIPHERTEXT_OFFSET],
         )
         self.assertEqual(result.packet[-4:], bytes.fromhex("deadbeef"))
@@ -91,12 +89,8 @@ class PiaAddressRewriterTests(unittest.TestCase):
         plaintext = pia5.decrypt_payload(
             rewriter.session_key,
             iv,
-            result.packet[
-                constants.PIA_CIPHERTEXT_OFFSET : -4
-            ],
-            result.packet[
-                constants.PIA_TAG_OFFSET : constants.PIA_CIPHERTEXT_OFFSET
-            ],
+            result.packet[constants.PIA_CIPHERTEXT_OFFSET : -4],
+            result.packet[constants.PIA_TAG_OFFSET : constants.PIA_CIPHERTEXT_OFFSET],
         )
         self.assertIsNotNone(plaintext)
         local = pia5.parse_messages(plaintext)[0]
@@ -130,9 +124,7 @@ class PiaAddressRewriterTests(unittest.TestCase):
         self.assertEqual(result.protocols, (0x14,))
         self.assertEqual(result.applied, ((GAME_PRIVATE_IP, NATIVE_HOST_IP, 2),))
         rewritten = pia5.parse_messages(result.packet[0x20:])[0]
-        parsed = station_protocol.parse_connection_response(
-            b"\x02\x00" + rewritten.payload[2:]
-        )
+        parsed = station_protocol.parse_connection_response(b"\x02\x00" + rewritten.payload[2:])
         self.assertEqual(parsed["location"]["public"][0], NATIVE_HOST_IP)
         self.assertEqual(parsed["location"]["private"][0], NATIVE_HOST_IP)
 
@@ -202,9 +194,7 @@ class PiaAddressRewriterTests(unittest.TestCase):
 
     def test_rewrite_is_idempotent(self) -> None:
         rewriter = make_rewriter()
-        packet = make_packet(
-            rewriter, plaintext_for_packet(), encrypted=True, footer_size=4
-        )
+        packet = make_packet(rewriter, plaintext_for_packet(), encrypted=True, footer_size=4)
 
         first = rewriter.rewrite(packet, SWITCH_PROXY_IP, SWITCH_LDN_IP)
         second = rewriter.rewrite(first.packet, SWITCH_PROXY_IP, SWITCH_LDN_IP)

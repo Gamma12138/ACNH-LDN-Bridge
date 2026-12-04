@@ -1,0 +1,4 @@
+# Fallback manifest for the development tools when uv is unavailable.
+# pyproject.toml is the canonical source; keep these pins in step with it.
+ruff==0.17.6
+ty==1.1.0

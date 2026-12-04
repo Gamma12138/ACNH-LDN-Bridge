@@ -10,9 +10,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import support  # noqa: E402,F401  (sets up sys.path for the vendored modules)
+import support  # noqa: F401  (sets up sys.path for the vendored modules)
 
-from acnh_bridge.capture import SECURITY_CONFIG_SIZE, scan_log  # noqa: E402
+from acnh_bridge.capture import SECURITY_CONFIG_SIZE, scan_log
 
 
 class ScanLogTests(unittest.TestCase):

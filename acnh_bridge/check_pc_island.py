@@ -33,9 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", type=IPv4Address, default="127.0.0.1")
     parser.add_argument("--source", type=IPv4Address, default="0.0.0.0")
-    parser.add_argument(
-        "--mitm-only", action="store_true", help="Require the ldn_mitm protocol"
-    )
+    parser.add_argument("--mitm-only", action="store_true", help="Require the ldn_mitm protocol")
     args = parser.parse_args(argv)
     info = ldn_mitm.scan_once(str(args.source), str(args.host), timeout=2)
     protocol = "ldn_mitm (11452)"
@@ -50,10 +48,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     game_id = int.from_bytes(info[:8], "little")
     if args.mitm_only and game_id != ACNH_LOCAL_COMMUNICATION_ID:
-        print(
-            f"The local-play session at {args.host} has a different game ID "
-            f"({game_id:#018x})."
-        )
+        print(f"The local-play session at {args.host} has a different game ID ({game_id:#018x}).")
         return 3
     print(f"Local-play host responded at {args.host} via {protocol}.")
     print(f"Local communication ID: {game_id:#018x}")

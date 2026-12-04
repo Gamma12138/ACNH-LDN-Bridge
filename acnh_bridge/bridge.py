@@ -49,9 +49,7 @@ class RadioLog:
             )
             # Raw advertisement TX_DONE records use an all-ones elapsed value. Keep the
             # log focused on Ethernet frames sent to the station.
-            if elapsed_us != 0xFFFFFFFF and (
-                self.tx_done <= TX_LOG_LIMIT or not acked
-            ):
+            if elapsed_us != 0xFFFFFFFF and (self.tx_done <= TX_LOG_LIMIT or not acked):
                 log(
                     f"Radio TX #{self.tx_done}: acked={bool(acked)}, "
                     f"interface={interface}, {length}B, "
@@ -100,7 +98,6 @@ class Bridge:
 
     async def run(self) -> None:
         import ldn
-        import trio
 
         self._ldn = ldn
         options = self.options
@@ -117,8 +114,7 @@ class Bridge:
             )
         if info.local_communication_id != ACNH_LOCAL_COMMUNICATION_ID:
             raise SystemExit(
-                f"Project Dodo answered for the wrong game: "
-                f"0x{info.local_communication_id:016x}"
+                f"Project Dodo answered for the wrong game: 0x{info.local_communication_id:016x}"
             )
         if not any(info.security_parameter):
             raise SystemExit("Project Dodo returned an empty LDN SecurityParameter")
@@ -130,10 +126,7 @@ class Bridge:
                 f"{host.local_communication_version}; this bridge is verified for "
                 f"ACNH 3.0.3 (version {ACNH_LOCAL_COMMUNICATION_VERSION})."
             )
-        log(
-            "Project Dodo local communication version: "
-            f"{host.local_communication_version}"
-        )
+        log(f"Project Dodo local communication version: {host.local_communication_version}")
 
         param = self._network_param(info, keys, self.passphrase)
         log(
@@ -166,11 +159,8 @@ class Bridge:
         """Describe the access point that mirrors Project Dodo's session."""
         import ldn
 
-        options = self.options
         host = info.nodes[0]
-        os.environ["POKELDN_ESP32_AP_MAC"] = ":".join(
-            f"{byte:02x}" for byte in bytes(host.mac)
-        )
+        os.environ["POKELDN_ESP32_AP_MAC"] = ":".join(f"{byte:02x}" for byte in bytes(host.mac))
         param = ldn.CreateNetworkParam()
         param.keys = keys
         param.phyname = "esp32"
@@ -231,10 +221,7 @@ class Bridge:
             f"Project Dodo sees the Switch as {options.switch_ip}. "
             "On the Switch choose airport -> local play."
         )
-        log(
-            "Pia v9 address translation armed: "
-            f"{options.game_private_ip} -> {host_ip}"
-        )
+        log(f"Pia v9 address translation armed: {options.game_private_ip} -> {host_ip}")
 
         self.ldn_udp = stack.udp_socket(options.pia_port)
         self.pc_udp = trio.socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -264,9 +251,7 @@ class Bridge:
         ) -> None:
             await original_register(address, name, app_version, platform)
             participant = next(
-                p
-                for p in ap.info().participants
-                if p.connected and p.mac_address == address
+                p for p in ap.info().participants if p.connected and p.mac_address == address
             )
             stack.add_neighbor(participant.ip_address, participant.mac_address)
 
@@ -292,9 +277,7 @@ class Bridge:
             await sock.bind((self.options.control_ip, 0))
             await sock.connect((ip, port))
             async with trio.SocketStream(sock) as stream:
-                await stream.send_all(
-                    mp.encode_packet(mp.PacketType.CONNECT, node.pack())
-                )
+                await stream.send_all(mp.encode_packet(mp.PacketType.CONNECT, node.pack()))
                 while await stream.receive_some(8192):
                     pass
 
@@ -313,9 +296,7 @@ class Bridge:
                 f"({participant.mac_address})..."
             )
             try:
-                await self._hold_station_from(
-                    options.control_ip, options.mitm_port, node
-                )
+                await self._hold_station_from(options.control_ip, options.mitm_port, node)
             except (OSError, trio.BrokenResourceError) as error:
                 log(f"Project Dodo closed the switch control link: {error}")
             if not scope.cancelled_caught:
@@ -342,9 +323,7 @@ class Bridge:
                         f"head {payload[:4].hex()}"
                     )
                 try:
-                    await self.pc_udp.sendto(
-                        payload, (options.game_ip, options.pia_port)
-                    )
+                    await self.pc_udp.sendto(payload, (options.game_ip, options.pia_port))
                 except OSError as error:
                     # Windows reports ICMP port-unreachable as a reset on the next call.
                     self._log_once(
@@ -381,27 +360,17 @@ class Bridge:
                 )
             for station in stations:
                 try:
-                    result = rewriter.rewrite(
-                        payload, options.switch_ip, station.ip_address
-                    )
-                except Exception as error:  # noqa: BLE001 - one bad station must not stop the relay
-                    log(
-                        f"Could not rewrite one Pia packet for "
-                        f"{station.ip_address}: {error}"
-                    )
+                    result = rewriter.rewrite(payload, options.switch_ip, station.ip_address)
+                except Exception as error:
+                    log(f"Could not rewrite one Pia packet for {station.ip_address}: {error}")
                     continue
                 self._log_rewrite(station.ip_address, result)
                 try:
-                    self.ldn_udp.sendto(
-                        result.packet, (station.ip_address, options.pia_port)
-                    )
+                    self.ldn_udp.sendto(result.packet, (station.ip_address, options.pia_port))
                 except OSError as error:
                     if station.ip_address not in self.failed_stations:
                         self.failed_stations.add(station.ip_address)
-                        log(
-                            f"Switch station {station.ip_address} is no "
-                            f"longer reachable: {error}"
-                        )
+                        log(f"Switch station {station.ip_address} is no longer reachable: {error}")
 
     def _log_rewrite(self, station_ip: str, result: Any) -> None:
         rewriter = self.rewriter
@@ -414,12 +383,8 @@ class Bridge:
             protocol_key = (station_ip, result.protocols)
             if protocol_key not in self.logged_protocols:
                 self.logged_protocols.add(protocol_key)
-                labels = (
-                    ", ".join(f"0x{x:02x}" for x in result.protocols) or "unknown"
-                )
-                changes = ", ".join(
-                    f"{old} -> {new}" for old, new, _ in result.applied
-                )
+                labels = ", ".join(f"0x{x:02x}" for x in result.protocols) or "unknown"
+                changes = ", ".join(f"{old} -> {new}" for old, new, _ in result.applied)
                 log(
                     "Rewrote Project Dodo Pia "
                     f"{labels} for {station_ip}: {changes} "

@@ -202,9 +202,7 @@ class PiaAddressRewriter:
             location_offset = size_offset + 2
             if location_offset + location_size > end:
                 return 0
-            return _rewrite_station_location(
-                data, location_offset, old_address, new_address
-            )
+            return _rewrite_station_location(data, location_offset, old_address, new_address)
 
         if protocol == MESH_PROTOCOL:
             if end - start < MESH_UPDATE_HEADER:
@@ -227,9 +225,7 @@ class PiaAddressRewriter:
                 offset = location_offset + index * MESH_STATION_SIZE
                 if offset + MESH_STATION_SIZE > end:
                     break
-                changed += _rewrite_station_location(
-                    data, offset, old_address, new_address
-                )
+                changed += _rewrite_station_location(data, offset, old_address, new_address)
             return changed
 
         return 0
@@ -265,20 +261,14 @@ class PiaAddressRewriter:
 
             encrypted = bool(packet[4] & PIA_ENCRYPTED_FLAG)
             if encrypted:
-                plaintext = self._pia5.decrypt_payload(
-                    self.session_key, iv, ciphertext, tag
-                )
+                plaintext = self._pia5.decrypt_payload(self.session_key, iv, ciphertext, tag)
                 if plaintext is None:
                     return unchanged
             else:
                 plaintext = ciphertext
 
             mappings = [(self.game_private_ip, self.native_host_ip)]
-            if (
-                switch_proxy_ip
-                and switch_ldn_ip
-                and switch_proxy_ip != switch_ldn_ip
-            ):
+            if switch_proxy_ip and switch_ldn_ip and switch_proxy_ip != switch_ldn_ip:
                 mappings.append((switch_proxy_ip, switch_ldn_ip))
 
             rewritten = bytearray(plaintext)
@@ -312,9 +302,7 @@ class PiaAddressRewriter:
             # bridge does not know about, which otherwise looks like "traffic flows but the
             # visitor never lands".
             self.last_leftovers = tuple(
-                old_ip
-                for old_ip, _new_ip in mappings
-                if socket.inet_aton(old_ip) in rewritten
+                old_ip for old_ip, _new_ip in mappings if socket.inet_aton(old_ip) in rewritten
             )
 
             if not counts:
@@ -326,9 +314,7 @@ class PiaAddressRewriter:
                     sorted(
                         {
                             int(message.protocol)
-                            for message in self._pia5.parse_messages(
-                                rewritten_plaintext
-                            )
+                            for message in self._pia5.parse_messages(rewritten_plaintext)
                         }
                     )
                 )
@@ -340,21 +326,13 @@ class PiaAddressRewriter:
                     self.session_key, iv, rewritten_plaintext
                 )
                 packet = (
-                    packet[:PIA_TAG_OFFSET]
-                    + rewritten_tag
-                    + rewritten_body
-                    + packet[footer_start:]
+                    packet[:PIA_TAG_OFFSET] + rewritten_tag + rewritten_body + packet[footer_start:]
                 )
             else:
                 packet = (
-                    packet[:PIA_CIPHERTEXT_OFFSET]
-                    + rewritten_plaintext
-                    + packet[footer_start:]
+                    packet[:PIA_CIPHERTEXT_OFFSET] + rewritten_plaintext + packet[footer_start:]
                 )
-            applied = tuple(
-                (old_ip, new_ip, count)
-                for (old_ip, new_ip), count in counts.items()
-            )
+            applied = tuple((old_ip, new_ip, count) for (old_ip, new_ip), count in counts.items())
             return RewriteResult(packet, protocols, applied)
         except (KeyError, OSError, ValueError, struct.error, zlib.error):
             return unchanged

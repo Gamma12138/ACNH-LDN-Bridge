@@ -9,12 +9,11 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import support  # noqa: E402,F401  (sets up sys.path for the vendored modules)
+import support  # noqa: F401  (sets up sys.path for the vendored modules)
+import trio
 
-import trio  # noqa: E402
-
-from acnh_bridge.bridge import Bridge  # noqa: E402
-from acnh_bridge.config import BridgeOptions  # noqa: E402
+from acnh_bridge.bridge import Bridge
+from acnh_bridge.config import BridgeOptions
 
 
 def make_options() -> BridgeOptions:
@@ -58,9 +57,11 @@ class ScanResilienceTests(unittest.TestCase):
     def test_initial_scan_reports_a_dead_endpoint(self) -> None:
         bridge = Bridge(make_options(), b"\0" * 16)
         reset = ConnectionResetError(10054, "reset by peer")
-        with mock.patch("ldn_bridge.emulator_link.scan", side_effect=reset):
-            with self.assertRaises(SystemExit) as caught:
-                trio.run(bridge._read_session)
+        with (
+            mock.patch("ldn_bridge.emulator_link.scan", side_effect=reset),
+            self.assertRaises(SystemExit) as caught,
+        ):
+            trio.run(bridge._read_session)
 
         self.assertIn("Could not reach Project Dodo", str(caught.exception))
 

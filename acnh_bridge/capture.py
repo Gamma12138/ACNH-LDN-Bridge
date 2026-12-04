@@ -10,6 +10,7 @@ the passphrase to a private local file without printing it.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import ctypes
 import os
 import re
@@ -110,9 +111,7 @@ def process_executable_path(pid: int) -> Path | None:
     try:
         size = wintypes.DWORD(32768)
         buffer = ctypes.create_unicode_buffer(size.value)
-        if not kernel32.QueryFullProcessImageNameW(
-            process, 0, buffer, ctypes.byref(size)
-        ):
+        if not kernel32.QueryFullProcessImageNameW(process, 0, buffer, ctypes.byref(size)):
             return None
         return Path(buffer.value)
     finally:
@@ -169,10 +168,7 @@ def scan(process: Any) -> dict[bytes, str]:
                         if index < 0:
                             break
                         tail = data[index + len(marker) : index + len(marker) + 420]
-                        pairs = [
-                            bytes.fromhex(value.decode())
-                            for value in HEX_PAIR.findall(tail)
-                        ]
+                        pairs = [bytes.fromhex(value.decode()) for value in HEX_PAIR.findall(tail)]
                         if len(pairs) >= SECURITY_CONFIG_SIZE:
                             config = b"".join(pairs[:SECURITY_CONFIG_SIZE])
                             mode, phrase_size = struct.unpack_from("<HH", config)
@@ -201,9 +197,7 @@ def scan_log(path: Path) -> dict[bytes, str]:
         index = line.find(MARKER)
         if index < 0:
             continue
-        packed_hex = re.sub(
-            rb"[^0-9a-f]", b"", line[index + len(MARKER) :], flags=re.I
-        )
+        packed_hex = re.sub(rb"[^0-9a-f]", b"", line[index + len(MARKER) :], flags=re.I)
         pairs = [
             bytes.fromhex(packed_hex[offset : offset + 2].decode())
             for offset in range(0, min(len(packed_hex), SECURITY_CONFIG_SIZE * 2), 2)
@@ -216,9 +210,7 @@ def scan_log(path: Path) -> dict[bytes, str]:
             continue
         phrase = config[4 : 4 + phrase_size]
         if phrase:
-            candidates = {
-                phrase: f"mode={mode} len={phrase_size} log line {line_number}"
-            }
+            candidates = {phrase: f"mode={mode} len={phrase_size} log line {line_number}"}
     return candidates
 
 
@@ -261,10 +253,8 @@ def run_capture(output: Path = DEFAULT_OUTPUT, log_path: Path | None = None) -> 
     log_paths = [log_path] if log_path else []
     game_pid: int | None = None
     if not log_paths and os.name == "nt":
-        try:
+        with contextlib.suppress(RuntimeError, OSError, ValueError):
             game_pid = find_game_pid()
-        except (RuntimeError, OSError, ValueError):
-            pass
     if not log_paths:
         log_paths = discover_log_paths(game_pid)
 
@@ -323,10 +313,8 @@ def run_capture(output: Path = DEFAULT_OUTPUT, log_path: Path | None = None) -> 
     phrase, detail = next(iter(candidates.items()))
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(phrase.hex(), encoding="ascii")
-    try:
+    with contextlib.suppress(OSError):
         os.chmod(output, 0o600)
-    except OSError:
-        pass
     print(
         f"Recovered one SecurityConfig from {source} ({detail}). Wrote it to "
         f"{output.name}; value not shown."

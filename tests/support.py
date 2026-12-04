@@ -11,10 +11,10 @@ for entry in (ROOT, ROOT / "pokeldn", ROOT / "ldn-bridge" / "src"):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from pokeldn.ldn import local_protocol, pia5  # noqa: E402
+from pokeldn.ldn import local_protocol, pia5
 
-from acnh_bridge import constants  # noqa: E402
-from acnh_bridge.pia import PiaAddressRewriter  # noqa: E402
+from acnh_bridge import constants
+from acnh_bridge.pia import PiaAddressRewriter
 
 GAME_PRIVATE_IP = "192.0.2.10"
 NATIVE_HOST_IP = "169.254.53.1"
@@ -62,9 +62,7 @@ def make_packet(
     nonce = bytes.fromhex("0102030405060708")
     header = bytearray(constants.PIA_HEADER_SIZE)
     header[0:4] = constants.PIA_MAGIC
-    header[4] = constants.PIA_VERSION | (
-        constants.PIA_ENCRYPTED_FLAG if encrypted else 0
-    )
+    header[4] = constants.PIA_VERSION | (constants.PIA_ENCRYPTED_FLAG if encrypted else 0)
     header[9:13] = source_variable.to_bytes(4, "big")
     header[constants.PIA_FOOTER_SIZE_OFFSET] = footer_size
     header[constants.PIA_NONCE_OFFSET : constants.PIA_TAG_OFFSET] = nonce

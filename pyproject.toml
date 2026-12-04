@@ -28,7 +28,8 @@ acnh-ldn-check-esp32 = "acnh_bridge.check_esp32:main"
 acnh-ldn-check-island = "acnh_bridge.check_pc_island:main"
 
 [dependency-groups]
-dev = ["mypy>=1.13"]
+# The astral-sh trio: uv manages the environment, ruff and ty check the code.
+dev = ["ruff==0.17.6", "ty==1.1.0"]
 
 # The vendored LDN copy carries the host-side fixes this bridge depends on, so it
 # is installed from the pinned submodule instead of PyPI.
@@ -45,8 +46,36 @@ py-modules = []
 [tool.setuptools.package-data]
 acnh_bridge = ["py.typed"]
 
-[tool.mypy]
-python_version = "3.11"
-strict = true
-ignore_missing_imports = true
-files = ["acnh_bridge", "tests"]
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+extend-exclude = [
+    "pokeldn",
+    "ldn-bridge",
+    "ProjectDodo",
+    "patches",
+    "logs",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# The tests adjust sys.path before importing the vendored modules.
+"tests/*" = ["E402"]
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.ty.environment]
+# The pinned submodules are imported from the checkout, not installed.
+extra-paths = ["pokeldn", "ldn-bridge/src", "pokeldn/vendor/LDN"]
+
+[tool.ty.src]
+exclude = [
+    "pokeldn",
+    "ldn-bridge",
+    "ProjectDodo",
+    "patches",
+    "logs",
+]

@@ -48,10 +48,7 @@ def check_port(port: str) -> bool:
 
     print(f"{port}: ESP32-C3 confirmed.")
     if info.version != esp32.PROTOCOL_VERSION:
-        print(
-            f"WARNING: {port} radio protocol {info.version} is incompatible "
-            "with this setup."
-        )
+        print(f"WARNING: {port} radio protocol {info.version} is incompatible with this setup.")
         return False
 
     return True
@@ -69,10 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     if not ports:
         requested = args.port or "a USB serial port"
-        print(
-            f"WARNING: Could not find {requested}. "
-            "Connect the ESP32-C3 using a USB data cable."
-        )
+        print(f"WARNING: Could not find {requested}. Connect the ESP32-C3 using a USB data cable.")
         return 1
     for port in ports:
         if check_port(port.device):
