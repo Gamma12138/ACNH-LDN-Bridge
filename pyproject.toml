@@ -49,6 +49,8 @@ acnh_bridge = ["py.typed"]
 [tool.ruff]
 target-version = "py311"
 line-length = 100
+# `src` tells isort which trees are first-party.
+src = ["acnh_bridge", "tests"]
 extend-exclude = [
     "pokeldn",
     "ldn-bridge",
@@ -58,18 +60,87 @@ extend-exclude = [
 ]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+# Adopted families. Zero-violation families (W, C4, PIE, RET, PERF, ARG, DTZ, ISC,
+# ICN, RSE, TID, LOG, G) are kept so a regression fails the check instead of
+# silently disappearing.
+select = [
+    "E",  # pycodestyle errors
+    "W",  # pycodestyle warnings
+    "F",  # pyflakes
+    "I",  # import sorting
+    "UP",  # pyupgrade
+    "B",  # bugbear
+    "C4",  # comprehension style
+    "SIM",  # simplification
+    "PIE",  # miscellaneous lints
+    "RET",  # return style
+    "PERF",  # performance
+    "RUF",  # ruff-specific
+    "PTH",  # pathlib over os.path
+    "S",  # bandit security checks
+    "N",  # naming
+    "TC",  # type-checking-only imports
+    "BLE",  # blind except
+    "FBT",  # boolean traps
+    "ASYNC",  # async correctness
+    "FURB",  # refurb
+    "PL",  # pylint subset
+    "ARG",  # unused arguments
+    "DTZ",  # naive datetimes
+    "ISC",  # implicit string concatenation
+    "ICN",  # import conventions
+    "RSE",  # raise style
+    "TID",  # tidy imports
+    "LOG",  # logging
+    "G",  # logging format
+]
+# Deferred on purpose, see "Checking changes" in SETUP.md.
+#   D, ANN  -> the code is annotated and typed with ty; docstring policy is a later pass
+#   TRY, EM -> would force rewriting every SystemExit construction
+#   T20     -> print() is the tool's console interface
+#   COM, CPY, PT, INP -> formatter or unittest already cover them
+ignore = [
+    "FBT003",  # Win32 calls (OpenProcess, CreateFile) take positional booleans
+    "S104",  # `--source 0.0.0.0` is a deliberate local probe default
+    "S603",  # fixed-argv subprocess calls, no shell
+    "S607",  # git/tasklist are resolved from PATH on purpose
+    "ASYNC110",  # the stop signal is a file written by another process; polling is the design
+    "PLR2004",  # protocol constants are the subject matter of pia.py
+    "PLC0415",  # heavy imports stay inside functions so --help works without the submodules
+]
+
+[tool.ruff.lint.mccabe]
+# The Pia parsers are branchy by nature; current maximum is 18.
+max-complexity = 20
+
+[tool.ruff.lint.pylint]
+max-args = 6
+max-branches = 20
+max-returns = 10
+
+[tool.ruff.lint.isort]
+known-first-party = ["acnh_bridge"]
 
 [tool.ruff.lint.per-file-ignores]
-# The tests adjust sys.path before importing the vendored modules.
-"tests/*" = ["E402"]
+# The tests adjust sys.path before importing the vendored modules, exercise the
+# private loop helpers, and live in a namespace package.
+"tests/*" = ["E402", "INP001", "SLF001", "S101"]
+# The pinned pokeldn build exposes no public hook for the participant registration
+# and nonce refresh, so the bridge calls the private members on purpose.
+"acnh_bridge/bridge.py" = ["SLF001"]
+# MEMORY_BASIC_INFORMATION is the Win32 struct name.
+"acnh_bridge/capture.py" = ["N801"]
 
 [tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
 docstring-code-format = true
 
 [tool.ty.environment]
 # The pinned submodules are imported from the checkout, not installed.
 extra-paths = ["pokeldn", "ldn-bridge/src", "pokeldn/vendor/LDN"]
+python-version = "3.11"
 
 [tool.ty.src]
 exclude = [
