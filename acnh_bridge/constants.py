@@ -48,8 +48,6 @@ DEFAULT_SWITCH_IP = "169.254.49.2"
 DEFAULT_GAME_IP = "127.0.0.1"
 # The pinned firmware and the ESP32 are 2.4 GHz only; a 5 GHz report falls back.
 DEFAULT_CHANNEL = 6
-MIN_CHANNEL = 1
-MAX_CHANNEL = 13
 
 # The C3 driver reports the same counters twice a second; a slower sample keeps
 # setup and bridge logs readable without hiding a stall.

@@ -15,9 +15,7 @@ from .constants import (
     ACNH_LOCAL_COMMUNICATION_VERSION,
     DEFAULT_CHANNEL,
     FIRST_TRAFFIC_LOG_LIMIT,
-    MAX_CHANNEL,
     MAX_PARTICIPANTS,
-    MIN_CHANNEL,
     SESSION_POLL_TIMEOUT_SECONDS,
     SESSION_SCAN_TIMEOUT_SECONDS,
     SESSION_WAIT_INTERVAL_SECONDS,
@@ -35,9 +33,12 @@ if TYPE_CHECKING:
     from .config import BridgeOptions
 
 
+SUPPORTED_CHANNELS = (1, 6, 11)
+
+
 def select_channel(reported: int) -> int:
-    """Keep the AP on a channel the ESP32 firmware accepts (2.4 GHz only)."""
-    if MIN_CHANNEL <= reported <= MAX_CHANNEL:
+    """Keep the AP on a channel both the ESP32 firmware and the LDN stack accept."""
+    if reported in SUPPORTED_CHANNELS:
         return reported
     return DEFAULT_CHANNEL
 

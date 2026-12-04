@@ -68,13 +68,22 @@ class ScanResilienceTests(unittest.TestCase):
 
 
 class ChannelSelectionTests(unittest.TestCase):
-    def test_two_ghz_channels_are_kept(self) -> None:
-        for channel in (1, 6, 11, 13):
+    def test_only_the_shared_channels_are_kept(self) -> None:
+        for channel in (1, 6, 11):
             self.assertEqual(select_channel(channel), channel)
 
-    def test_five_ghz_and_out_of_range_channels_fall_back(self) -> None:
-        for channel in (0, 14, 36, 40, 44, 48, 149):
+    def test_every_other_channel_falls_back(self) -> None:
+        for channel in (0, 2, 5, 13, 14, 36, 40, 44, 48, 149):
             self.assertEqual(select_channel(channel), 6)
+
+    def test_every_choice_passes_the_ldn_stack_check(self) -> None:
+        import ldn
+
+        for channel in (0, 1, 2, 6, 11, 13, 36, 149):
+            param = ldn.CreateNetworkParam()
+            param.keys = {"a": b"b"}
+            param.channel = select_channel(channel)
+            param.check()
 
 
 class ControlTargetTests(unittest.TestCase):
