@@ -49,6 +49,17 @@ def choose_network_id(avoid: set[int]) -> int:
     return secrets.choice(candidates)
 
 
+def resolve_network_id(explicit: str, avoid: set[int]) -> int:
+    """Keep a valid explicit network id, otherwise pick one clear of the aliases."""
+    try:
+        fixed = int(explicit)
+    except ValueError:
+        fixed = 0
+    if 1 <= fixed <= 127 and fixed not in avoid:
+        return fixed
+    return choose_network_id(avoid)
+
+
 class RadioLog:
     """Turn the board's telemetry into a readable log."""
 
@@ -222,7 +233,11 @@ class Bridge:
             )
             if address.startswith("169.254.")
         }
-        os.environ["POKELDN_LDN_NETWORK_ID"] = str(choose_network_id(aliases))
+        explicit = os.environ.get("POKELDN_LDN_NETWORK_ID", "").strip()
+        chosen = resolve_network_id(explicit, aliases)
+        if explicit and str(chosen) != explicit:
+            log(f"POKELDN_LDN_NETWORK_ID={explicit} cannot be used here; using {chosen}.")
+        os.environ["POKELDN_LDN_NETWORK_ID"] = str(chosen)
         param = ldn.CreateNetworkParam()
         param.keys = keys
         param.phyname = "esp32"

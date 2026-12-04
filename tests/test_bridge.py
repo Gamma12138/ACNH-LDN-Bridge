@@ -13,7 +13,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import trio
 
 import support  # noqa: F401  (sets up sys.path for the vendored modules)
-from acnh_bridge.bridge import Bridge, choose_network_id, select_channel
+from acnh_bridge.bridge import (
+    Bridge,
+    choose_network_id,
+    resolve_network_id,
+    select_channel,
+)
 from acnh_bridge.config import BridgeOptions
 
 
@@ -204,6 +209,17 @@ class NetworkIdTests(unittest.TestCase):
     def test_the_chosen_octet_stays_link_local(self) -> None:
         for _ in range(50):
             self.assertIn(choose_network_id(set()), range(1, 128))
+
+    def test_an_explicit_network_id_is_kept(self) -> None:
+        self.assertEqual(resolve_network_id("77", {49}), 77)
+
+    def test_an_explicit_network_id_that_collides_is_replaced(self) -> None:
+        for _ in range(20):
+            self.assertNotEqual(resolve_network_id("49", {49}), 49)
+
+    def test_a_malformed_network_id_is_replaced(self) -> None:
+        for _ in range(20):
+            self.assertIn(resolve_network_id("abc", set()), range(1, 128))
 
 
 if __name__ == "__main__":
