@@ -113,5 +113,42 @@ class WaitForSessionTests(unittest.TestCase):
         self.assertEqual(scan.await_count, 2)
 
 
+class AcceptPolicyTests(unittest.TestCase):
+    def make_bridge(self) -> Bridge:
+        bridge = Bridge(make_options(), b"\0" * 16)
+        bridge.ap = mock.Mock()
+        bridge._ldn = mock.Mock(ACCEPT_ALL=0, ACCEPT_NONE=1)
+        return bridge
+
+    @mock.patch("acnh_bridge.bridge.log")
+    def test_a_closed_gate_refuses_new_visitors(self, _log: mock.Mock) -> None:
+        bridge = self.make_bridge()
+        bridge._accept_policy = 0
+
+        bridge._apply_accept_policy(1)
+
+        bridge.ap.set_accept_policy.assert_called_once_with(1)
+        self.assertEqual(bridge._accept_policy, 1)
+
+    @mock.patch("acnh_bridge.bridge.log")
+    def test_an_open_gate_accepts_visitors_again(self, _log: mock.Mock) -> None:
+        bridge = self.make_bridge()
+        bridge._accept_policy = 1
+
+        bridge._apply_accept_policy(0)
+
+        bridge.ap.set_accept_policy.assert_called_once_with(0)
+
+    @mock.patch("acnh_bridge.bridge.log")
+    def test_an_unchanged_gate_leaves_the_radio_alone(self, _log: mock.Mock) -> None:
+        bridge = self.make_bridge()
+        bridge._accept_policy = 0
+
+        bridge._apply_accept_policy(0)
+
+        bridge.ap.set_accept_policy.assert_not_called()
+        _log.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

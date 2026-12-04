@@ -100,6 +100,7 @@ class Bridge:
         self.logged_errors: set[str] = set()
         self.session_lost = False
         self._trace_started = False
+        self._accept_policy: int | None = None
         self._ldn: Any = None
 
     def _log_once(self, key: str, message: str) -> None:
@@ -238,6 +239,7 @@ class Bridge:
         if stack is None:
             raise RuntimeError("pokeldn did not create the userspace LDN stack")
         self.links.clear()
+        self._accept_policy = self._ldn.ACCEPT_ALL
 
         # Keep the real LDN addresses on the radio. The Switch assigns the host and
         # itself link-local addresses (for example 169.254.53.1 and .2). Project Dodo
@@ -492,6 +494,19 @@ class Bridge:
         self.logged_errors.discard("scan")
         return current
 
+    def _apply_accept_policy(self, reported: int) -> None:
+        """Mirror Project Dodo's gate state so a closed gate refuses new visitors."""
+        ldn = self._ldn
+        wanted = ldn.ACCEPT_NONE if reported else ldn.ACCEPT_ALL
+        if wanted == self._accept_policy:
+            return
+        self._accept_policy = wanted
+        self.ap.set_accept_policy(wanted)
+        if wanted == ldn.ACCEPT_NONE:
+            log("Project Dodo closed the airport gate; new visitors are refused.")
+        else:
+            log("Project Dodo opened the airport gate; visitors can join.")
+
     async def _watch_game(self, cancel_scope: trio.CancelScope) -> None:
         import trio
         from ldn_bridge.hosting import HostTracker
@@ -500,6 +515,8 @@ class Bridge:
         tracker = HostTracker(misses_allowed=3)
         while True:
             current = await self._scan_game()
+            if current is not None:
+                self._apply_accept_policy(current.station_accept_policy)
             changed = tracker.update(current)
             if changed and tracker.session is None:
                 log("Project Dodo closed the local-play session; stopping the access point.")
