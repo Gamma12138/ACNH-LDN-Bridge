@@ -130,7 +130,9 @@ The tested setup requires:
   version verified with the bridge.
 - A PC running Project Dodo with local play enabled and the airport open.
 - pokeldn's ESP32 **LDN wireless base firmware** installed on the ESP32-C3.
-- A working serial connection between the PC and the ESP32-C3.
+- A working serial connection between the PC and the ESP32-C3. Only one program can
+  open that port, so close the pokeldn board client or any serial monitor before
+  starting the bridge; while the bridge runs, those tools report a busy port.
 - An IPv4 address assigned to the PC for the Switch node. `--profile loopback`
   uses `169.254.49.2`, which `scripts\setup.ps1` can add automatically.
 - A locally supplied `prod.keys` file for wireless LDN authentication and encryption.

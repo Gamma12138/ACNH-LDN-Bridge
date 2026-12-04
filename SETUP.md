@@ -139,6 +139,12 @@ Run the bridge with the serial port, path to `prod.keys`, and the verified
 loopback profile. The profile uses `169.254.49.2` for the Switch node and detects
 the PC's current LAN IPv4 address for Project Dodo control and Pia traffic.
 
+The board's serial port is exclusive. Close the pokeldn board client or any serial
+monitor before starting the bridge, and stop the bridge if one of them needs the
+port back; otherwise the second program fails with a busy-port error (on Windows
+usually `PermissionError(13)`). While the bridge runs, it holds the port and logs
+the radio traffic there.
+
 ```powershell
 uv run python -m acnh_bridge --port "COM7" --keys "C:\path\to\prod.keys" `
     --profile loopback
