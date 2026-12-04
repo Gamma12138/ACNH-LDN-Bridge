@@ -87,6 +87,12 @@ def parse_options(argv: Sequence[str] | None = None) -> BridgeOptions:
 
     control_ip = args.control_ip or lan_ip or game_ip
     game_private_ip = args.game_private_ip or control_ip
+    if switch_ip in (game_ip, control_ip, game_private_ip):
+        parser.error(
+            f"--switch-ip {switch_ip} is the same address Project Dodo uses. "
+            "Give the Switch node its own local address, for example "
+            f"--switch-ip {DEFAULT_SWITCH_IP}, or use --profile loopback."
+        )
     for name, value in (
         ("game-ip", game_ip),
         ("switch-ip", switch_ip),

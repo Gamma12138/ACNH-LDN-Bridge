@@ -28,11 +28,28 @@ class NetworkProfileTests(unittest.TestCase):
         self.assertEqual(options.game_private_ip, "192.168.1.20")
 
     @mock.patch(DETECT, return_value="192.168.1.20")
-    def test_lan_profile_uses_the_detected_address(self, _detect: mock.Mock) -> None:
-        options = parse_options(["--port", "COM7", "--keys", "prod.keys", "--profile", "lan"])
+    def test_lan_profile_rejects_the_colliding_defaults(self, _detect: mock.Mock) -> None:
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            parse_options(["--port", "COM7", "--keys", "prod.keys", "--profile", "lan"])
 
-        self.assertEqual(options.switch_ip, "192.168.1.20")
+    @mock.patch(DETECT, return_value="192.168.1.20")
+    def test_lan_profile_accepts_a_separate_switch_address(self, _detect: mock.Mock) -> None:
+        options = parse_options(
+            [
+                "--port",
+                "COM7",
+                "--keys",
+                "prod.keys",
+                "--profile",
+                "lan",
+                "--switch-ip",
+                "169.254.49.2",
+            ]
+        )
+
+        self.assertEqual(options.switch_ip, "169.254.49.2")
         self.assertEqual(options.control_ip, "192.168.1.20")
+        self.assertEqual(options.game_private_ip, "192.168.1.20")
 
     @mock.patch(DETECT, return_value="")
     def test_lan_profile_without_an_address_errors(self, _detect: mock.Mock) -> None:
