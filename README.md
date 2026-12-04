@@ -20,6 +20,11 @@ outside this project's scope.
 The direction is one-way: the Switch is the visitor, and Project Dodo hosts the
 island. Project Dodo cannot currently join an island hosted on a retail Switch.
 
+The tested topology is one PC host and one Switch visitor. Multiple visitors are
+untested and unsupported: every Switch is presented to Project Dodo through the
+same PC-side address and UDP socket, so the bridge cannot tell a second visitor
+apart from the first.
+
 ```text
 [retail Switch]
       |
@@ -171,8 +176,9 @@ They must not be included in a release, issue report, or public log attachment.
 - Radio board: ESP32-C3
 - Console: one unmodified first-generation Nintendo Switch (NS1)
 
-With the PC connected to a phone hotspot, the Switch visited the island via
-Local Play and continued exchanging game data in both directions.
+With the PC connected to a phone hotspot, a single Switch visited the island via
+Local Play and continued exchanging game data in both directions. A second visitor
+was never tested.
 
 Dependency installation with `uv` and with `venv` + `pip` was verified in clean
 test copies. The island visit was tested in an already configured environment.
