@@ -140,9 +140,12 @@ The tested setup requires:
   and kept in `.acnh_ldn_passphrase.hex`.
 
 **Optional OLED display.** With a compatible display such as an SSD1306
-connected to the ESP32-C3, pokeldn plays its built-in Pokémon-themed
-Poké Ball animation while waiting for a connection. Once the Switch
-connects, the screen shows `linked` and the receive and transmit counters.
+connected to the ESP32-C3, the bridge uses the existing `DISPLAY` protocol
+while hosting to show an Animal Crossing leaf icon, the channel or ASCII host
+name, visitor count (`0/1 joined` / `1/1 joined`), and gate state (`GATE OPEN`
+/ `CLOSED`). When idle or stopped, the board returns to pokeldn's default
+screen. Pass `--no-screen` (or `-NoScreen` to `setup.ps1`) to keep the default
+pokeldn UI throughout.
 [Display and wiring guide](https://github.com/Decryptu/pokeldn/blob/52e0de4d62795b8608d72de2c8dd91ffe5792e26/docs/hardware_esp32.md#the-screen)
 
 [Windows setup and launch arguments](SETUP.md)

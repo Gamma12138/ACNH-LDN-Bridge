@@ -23,6 +23,7 @@ from .constants import (
     TX_LOG_LIMIT,
 )
 from .credentials import read_passphrase
+from .display import BridgeDisplay
 from .networking import verify_local_ipv4, verify_pinned_upstreams
 from .paths import REPO_ROOT, add_vendor_paths
 from .pia import PiaAddressRewriter
@@ -100,9 +101,16 @@ class RadioLog:
 class Bridge:
     """One bridge run: one radio, one Project Dodo session, any number of stations."""
 
-    def __init__(self, options: BridgeOptions, passphrase: bytes) -> None:
+    def __init__(
+        self,
+        options: BridgeOptions,
+        passphrase: bytes,
+        *,
+        display: BridgeDisplay | None = None,
+    ) -> None:
         self.options = options
         self.passphrase = passphrase
+        self.display = display if display is not None else BridgeDisplay(enabled=options.screen)
         self.stop_request = REPO_ROOT / "logs" / f".bridge-stop-{os.getpid()}.request"
         self.rewriter: PiaAddressRewriter | None = None
         self.ap: Any = None
@@ -303,6 +311,11 @@ class Bridge:
         )
         log(f"Pia v9 address translation armed: {options.game_private_ip} -> {host_ip}")
         self._apply_accept_policy(info.station_accept_policy)
+        self.display.start_session(
+            param.name,
+            param.channel,
+            gate_open=self._accept_policy == self._ldn.ACCEPT_ALL,
+        )
 
         self.ldn_udp = stack.udp_socket(options.pia_port)
         self.pc_udp = trio.socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -317,7 +330,9 @@ class Bridge:
                 nursery.start_soon(self._watch_game, nursery.cancel_scope, info)
                 nursery.start_soon(self._switch_to_game)
                 nursery.start_soon(self._game_to_switch)
+                nursery.start_soon(self.display.run_animation)
         finally:
+            self.display.end_session()
             self.pc_udp.close()
             self.ldn_udp.close()
             tracer.close()
@@ -543,6 +558,7 @@ class Bridge:
             log("Project Dodo closed the airport gate; new visitors are refused.")
         else:
             log("Project Dodo opened the airport gate; visitors can join.")
+        self.display.update_gate(gate_open=wanted == ldn.ACCEPT_ALL)
 
     def _seeded_tracker(self, info: Any) -> Any:
         """Start the tracker from the session the access point was built for."""
@@ -562,6 +578,7 @@ class Bridge:
             f"Published the current PC island: scene {session.scene_id}, "
             f"{session.max_participants} players, {len(session.advertise_data)}B"
         )
+        self.display.update_host(session.name)
 
     async def _watch_game(self, cancel_scope: trio.CancelScope, info: Any) -> None:
         import trio
@@ -587,6 +604,11 @@ class Bridge:
                 self._publish_session(session)
             await trio.sleep(0.2)
 
+    def _connected_visitors(self) -> int:
+        if self.ap is None:
+            return 0
+        return sum(1 for participant in self.ap.info().participants[1:] if participant.connected)
+
     async def _events(self, nursery: Any) -> None:
         ldn = self._ldn
         options = self.options
@@ -598,9 +620,11 @@ class Bridge:
                     f"address {event.participant.ip_address}; Project Dodo "
                     f"node {options.switch_ip}."
                 )
+                self.display.update_joined(self._connected_visitors())
                 nursery.start_soon(self._hold_station, event.index, event.participant)
             elif isinstance(event, ldn.LeaveEvent):
                 log(f"Switch node {event.index} left.")
+                self.display.update_joined(self._connected_visitors())
                 if scope := self.links.pop(event.index, None):
                     scope.cancel()
 

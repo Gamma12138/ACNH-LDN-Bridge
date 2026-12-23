@@ -37,6 +37,7 @@ class BridgeOptions:
     game_private_ip: str
     mitm_port: int
     pia_port: int
+    screen: bool = True
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -68,6 +69,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--mitm-port", type=int, default=DEFAULT_MITM_PORT)
     parser.add_argument("--pia-port", type=int, default=DEFAULT_PIA_PORT)
+    parser.add_argument(
+        "--no-screen",
+        action="store_true",
+        help="Keep the default pokeldn ESP32 screen UI",
+    )
     return parser
 
 
@@ -112,4 +118,5 @@ def parse_options(argv: Sequence[str] | None = None) -> BridgeOptions:
         game_private_ip=game_private_ip,
         mitm_port=args.mitm_port,
         pia_port=args.pia_port,
+        screen=not args.no_screen,
     )

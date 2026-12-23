@@ -26,6 +26,13 @@ class NetworkProfileTests(unittest.TestCase):
         self.assertEqual(options.switch_ip, "169.254.49.2")
         self.assertEqual(options.control_ip, "192.168.1.20")
         self.assertEqual(options.game_private_ip, "192.168.1.20")
+        self.assertTrue(options.screen)
+
+    @mock.patch(DETECT, return_value="192.168.1.20")
+    def test_no_screen_disables_custom_oled_ui(self, _detect: mock.Mock) -> None:
+        options = parse_options(["--port", "COM7", "--keys", "prod.keys", "--no-screen"])
+
+        self.assertFalse(options.screen)
 
     @mock.patch(DETECT, return_value="192.168.1.20")
     def test_lan_profile_rejects_the_colliding_defaults(self, _detect: mock.Mock) -> None:

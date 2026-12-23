@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -20,6 +21,7 @@ from acnh_bridge.bridge import (
     select_channel,
 )
 from acnh_bridge.config import BridgeOptions
+from acnh_bridge.display import BridgeDisplay
 
 
 def make_options() -> BridgeOptions:
@@ -218,6 +220,50 @@ class AcceptPolicyTests(unittest.TestCase):
 
         bridge.ap.set_accept_policy.assert_not_called()
         self.assertEqual(bridge._accept_policy, 1)
+
+
+class BridgeDisplayWiringTests(unittest.TestCase):
+    @mock.patch("acnh_bridge.bridge.log")
+    def test_gate_and_session_updates_drive_display_scene(self, _log: mock.Mock) -> None:
+        from pokeldn.app import screen_render
+
+        scene = screen_render.Scene(version="1.12.0")
+        display = BridgeDisplay(
+            enabled=True,
+            send=lambda payload: scene.command(payload, 1000),
+        )
+        bridge = Bridge(make_options(), b"\0" * 16, display=display)
+        bridge.ap = mock.Mock()
+        bridge._ldn = mock.Mock(ACCEPT_ALL=0, ACCEPT_NONE=1)
+        bridge._accept_policy = 0
+
+        display.start_session(b"TomNook", 6, gate_open=True)
+        bridge._apply_accept_policy(1)
+        self.assertEqual(scene.code, b"CLOSED")
+
+        bridge._apply_accept_policy(0)
+        self.assertEqual(scene.code, b"OPEN.")
+
+        session = SimpleNamespace(
+            scene_id=0,
+            max_participants=8,
+            name=b"Isabelle",
+            app_version=34,
+            advertise_data=b"",
+        )
+        bridge._publish_session(session)
+        self.assertEqual(scene.now.line, b"Isabelle")
+
+    def test_connected_visitors_counts_non_host_participants(self) -> None:
+        bridge = Bridge(make_options(), b"\0" * 16)
+        bridge.ap = mock.Mock()
+        bridge.ap.info.return_value.participants = [
+            SimpleNamespace(connected=True),
+            SimpleNamespace(connected=True),
+            SimpleNamespace(connected=False),
+        ]
+
+        self.assertEqual(bridge._connected_visitors(), 1)
 
 
 class SeededTrackerTests(unittest.TestCase):

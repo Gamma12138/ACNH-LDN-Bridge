@@ -8,7 +8,8 @@ param(
     [string] $GamePrivateIp,
     [string] $ControlIp,
     [switch] $CheckOnly,
-    [switch] $RefreshPassphrase
+    [switch] $RefreshPassphrase,
+    [switch] $NoScreen
 )
 
 $ErrorActionPreference = 'Stop'
@@ -291,6 +292,7 @@ try {
         '--game-ip', $GameIp, '--control-ip', $ControlIp, '--game-private-ip', $GamePrivateIp,
         '--switch-ip', $SwitchIp
     )
+    if ($NoScreen) { $BridgeArgs += '--no-screen' }
     $SetupExitCode = Invoke-LoggedCommand $BridgePython $BridgeArgs
     if ($SetupExitCode -ne 0) { Write-Host "Bridge exited with code $SetupExitCode." }
 } catch {

@@ -150,6 +150,12 @@ uv run python -m acnh_bridge --port "COM7" --keys "C:\path\to\prod.keys" `
     --profile loopback
 ```
 
+By default the bridge drives an optional ESP32 OLED over pokeldn's `DISPLAY`
+protocol while hosting, showing an Animal Crossing leaf icon, channel or ASCII
+host name, visitor count, and airport gate state (boards without a screen
+ignore these commands). Pass `--no-screen` (or `-NoScreen` to
+`scripts\setup.ps1`) to keep pokeldn's default screen UI.
+
 Once the bridge reports that the C3 access point is up, use local play at the
 airport on the Switch. Use version 3.0.3 of the game on both sides.
 

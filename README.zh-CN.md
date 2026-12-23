@@ -96,7 +96,7 @@ Project Dodo 是独立安装的外部程序，本仓库不包含其源码
 - 用于无线 LDN 认证和加密的本地 `prod.keys` 文件
 - 从 Project Dodo 的 `nx_play.log` 抓取、保存在 `.acnh_ldn_passphrase.hex` 的当前 ACNH LDN 口令
 
-给 ESP32-C3 接上兼容的 **OLED 屏幕**（如 SSD1306）后，等待连接时会播放 pokeldn 自带的宝可梦精灵球动画，Switch 连上后则显示 `linked` 和收发计数
+给 ESP32-C3 接上兼容的 **OLED 屏幕**（如 SSD1306）后，桥接开岛期间会通过固件现有的 `DISPLAY` 协议显示动森叶子图标、信道/房主标识、访客连接数（`0/1 joined` / `1/1 joined`）与机场门状态（`GATE OPEN` / `CLOSED`）；未开岛或待机时仍显示 pokeldn 默认界面。如需退回 pokeldn 原生画面，可传入 `--no-screen`（或 `setup.ps1` 的 `-NoScreen`）
 [屏幕与接线说明](https://github.com/Decryptu/pokeldn/blob/52e0de4d62795b8608d72de2c8dd91ffe5792e26/docs/hardware_esp32.md#the-screen)
 
 [Windows 配置和启动参数（英文）](SETUP.md)
